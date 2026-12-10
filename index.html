@@ -1,0 +1,4436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análisis de Terrenos — Cuenca y Azuay</title>
+  <!-- Librerías externas vía CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --primary: #1B365D;
+      --primary-light: #2A6F97;
+      --accent: #0D9488;
+      --accent-dark: #0F766E;
+      --purple: #7C3AED;
+      --warn: #D97706;
+      --danger: #DC2626;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    /* ================= VISTA 1: PORTADA ================= */
+    #vista-portada {
+      min-height: 100vh;
+      background-color: #0E1726;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 50% 18%, rgba(20, 184, 166, 0.14) 0%, rgba(14, 23, 38, 0.96) 68%);
+      background-size: 46px 46px, 46px 46px, 100% 100%;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 40px 24px 24px;
+      text-align: center;
+    }
+    #vista-portada.hidden { display: none; }
+    .cover-spacer { height: 8px; }
+    .cover-center {
+      max-width: 980px;
+      width: 100%;
+      margin: auto;
+      animation: fadeInUp 0.45s ease-out;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .cover-pill {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      color: #5EEAD4;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 18px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    .cover-center h1 {
+      font-size: clamp(1.9rem, 4vw, 2.85rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: #FFFFFF;
+      margin-bottom: 10px;
+    }
+    .cover-subtitle {
+      font-size: clamp(1rem, 1.9vw, 1.24rem);
+      font-weight: 500;
+      color: #94A3B8;
+      margin-bottom: 18px;
+    }
+    .cover-author-line {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #2DD4BF;
+      margin-bottom: 18px;
+    }
+    .cover-author-line svg {
+      width: 18px;
+      height: 18px;
+      stroke: #2DD4BF;
+    }
+    .cover-desc {
+      font-size: 0.95rem;
+      color: #CBD5E1;
+      max-width: 640px;
+      margin: 0 auto 38px;
+      line-height: 1.6;
+    }
+    .cover-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 38px;
+    }
+    @media (max-width: 820px) { .cover-cards { grid-template-columns: 1fr; } }
+    .cover-card-item {
+      background: rgba(30, 41, 59, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 14px;
+      padding: 26px 20px 24px;
+      text-align: center;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .cover-card-item:hover {
+      transform: translateY(-3px);
+      border-color: rgba(45, 212, 191, 0.45);
+      background: rgba(30, 41, 59, 0.72);
+    }
+    .cover-card-icons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      color: #94A3B8;
+    }
+    .cover-card-icons svg {
+      width: 24px;
+      height: 24px;
+      stroke: #94A3B8;
+      stroke-width: 1.75;
+      fill: none;
+    }
+    .cover-card-item strong {
+      display: block;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 8px;
+    }
+    .cover-card-item span {
+      display: block;
+      font-size: 0.8rem;
+      color: #94A3B8;
+      line-height: 1.48;
+      max-width: 250px;
+      margin: 0 auto;
+    }
+    .cover-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+    .btn-enter {
+      background: linear-gradient(135deg, #10B981 0%, #0D9488 100%);
+      color: #FFFFFF;
+      border: none;
+      padding: 13px 26px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      font-weight: 700;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-enter:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.4);
+    }
+    .btn-secondary-cover {
+      background: rgba(30, 41, 59, 0.65);
+      color: #E2E8F0;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 13px 24px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-secondary-cover:hover {
+      background: rgba(51, 65, 85, 0.8);
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #FFFFFF;
+    }
+    .cover-footer {
+      width: 100%;
+      max-width: 980px;
+      padding-top: 18px;
+      margin-top: 28px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 0.76rem;
+      color: #64748B;
+      letter-spacing: 0.01em;
+    }
+
+    /* ================= VISTA 2: INTRODUCCIÓN INTERACTIVA Y EN LENGUAJE CLARO ================= */
+    #vista-intro {
+      min-height: 100vh;
+      background: #F1F5F9;
+      padding: 28px 20px 64px;
+    }
+    #vista-intro.hidden { display: none; }
+    .intro-container {
+      max-width: 1140px;
+      margin: 0 auto;
+      animation: fadeInUp 0.35s ease-out;
+    }
+    .intro-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .intro-hero {
+      background: linear-gradient(135deg, #1B365D 0%, #0F294A 100%);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 32px 34px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+    .intro-hero .pill-tag {
+      display: inline-block;
+      background: rgba(20, 184, 166, 0.22);
+      border: 1px solid #2DD4BF;
+      color: #99F6E4;
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .intro-hero h2 {
+      font-size: 1.68rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+    .intro-hero p {
+      font-size: 0.96rem;
+      color: #E2E8F0;
+      max-width: 880px;
+      line-height: 1.62;
+    }
+
+    /* MINI SIMULADOR INTERACTIVO EN INTRODUCCIÓN */
+    .intro-playground {
+      background: #FFFFFF;
+      border: 1.5px solid #99F6E4;
+      border-top: 5px solid var(--accent);
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-bottom: 22px;
+      box-shadow: 0 6px 20px rgba(13, 148, 136, 0.07);
+    }
+    .intro-playground-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .intro-playground-head h3 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .playground-badge {
+      background: #CCFBF1;
+      color: #0F766E;
+      font-size: 0.73rem;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .playground-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (max-width: 840px) { .playground-grid { grid-template-columns: 1fr; } }
+    .pg-controls {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .pg-control-row { margin-bottom: 14px; }
+    .pg-control-row:last-child { margin-bottom: 0; }
+    .pg-label-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+    .pg-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .pg-toggle-btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pg-toggle-btn.active {
+      background: #0D9488;
+      border-color: #0D9488;
+      color: #FFFFFF;
+    }
+    .pg-result-card {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      color: #FFFFFF;
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+    .pg-result-card .lbl {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94A3B8;
+      font-weight: 700;
+    }
+    .pg-result-card .price {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #5EEAD4;
+      margin: 4px 0;
+    }
+    .pg-result-card .unit-info {
+      font-size: 0.83rem;
+      color: #FCD34D;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .pg-result-card .plain-explain {
+      font-size: 0.83rem;
+      color: #CBD5E1;
+      line-height: 1.55;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      padding-top: 10px;
+    }
+
+    /* DICCIONARIO INTERACTIVO "DE ESTADÍSTICA A ESPAÑOL" */
+    .glossary-panel {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--purple);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .glossary-panel h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+    .glossary-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .g-tab {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      color: #334155;
+      font-size: 0.81rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .g-tab:hover { border-color: var(--purple); background: #F5F3FF; }
+    .g-tab.active {
+      background: var(--purple);
+      border-color: var(--purple);
+      color: #FFFFFF;
+    }
+    .glossary-content-box {
+      background: #F5F3FF;
+      border: 1px solid #DDD6FE;
+      border-left: 5px solid var(--purple);
+      border-radius: 12px;
+      padding: 16px 18px;
+      animation: fadeInTab 0.2s ease;
+    }
+    .glossary-content-box h4 {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #4C1D95;
+      margin-bottom: 6px;
+    }
+    .glossary-content-box p {
+      font-size: 0.87rem;
+      color: #1E293B;
+      line-height: 1.58;
+      margin-bottom: 8px;
+    }
+    .glossary-example {
+      background: #FFFFFF;
+      border: 1px dashed #C4B5FD;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: #334155;
+    }
+
+    /* RECORRIDO INTERACTIVO EN 5 PASOS */
+    .intro-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 22px;
+    }
+    .intro-card h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+    .steps-interactive-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+    @media (max-width: 920px) { .steps-interactive-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .steps-interactive-grid { grid-template-columns: 1fr; } }
+    .step-btn-card {
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .step-btn-card:hover { border-color: var(--accent); background: #F0FDFA; transform: translateY(-2px); }
+    .step-btn-card.active {
+      background: #F0FDFA;
+      border-color: var(--accent);
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.16);
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.8rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .step-btn-card.active .step-num { background: var(--accent); }
+    .step-btn-card h4 { font-size: 0.85rem; font-weight: 800; color: var(--primary); margin-bottom: 3px; }
+    .step-btn-card span { font-size: 0.75rem; color: var(--muted); display: block; }
+
+    .step-detail-panel {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-left: 5px solid var(--accent);
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 0.88rem;
+      color: #1E293B;
+      line-height: 1.6;
+    }
+
+    .intro-footer-cta {
+      background: #FFFFFF;
+      border: 1.5px solid #99F6E4;
+      border-radius: 14px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 14px rgba(13, 148, 136, 0.08);
+    }
+    .btn-nav-solid {
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      color: var(--primary);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-nav-solid:hover { border-color: var(--primary); background: #F8FAFC; }
+
+    /* ================= VISTA 3: DASHBOARDS ================= */
+    #vista-analisis.hidden { display: none; }
+    header {
+      background: linear-gradient(135deg, #1B365D 0%, #0F294A 100%);
+      color: #fff;
+      padding: 15px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+    header h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+    header p { font-size: 0.8rem; color: #CBD5E1; margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge-header {
+      background: rgba(13, 148, 136, 0.25);
+      border: 1px solid #14B8A6;
+      color: #99F6E4;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+    }
+    .btn-cover-back {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+    .btn-cover-back:hover { background: #14B8A6; border-color: #14B8A6; }
+
+    /* ================= NAVEGACIÓN STICKY DE 3 PESTAÑAS ================= */
+    .dashboard-nav {
+      background: #FFFFFF;
+      border-bottom: 2px solid var(--border);
+      padding: 0 20px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      position: sticky;
+      top: 0;
+      z-index: 600;
+    }
+    .dashboard-nav-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      padding: 13px 18px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { color: var(--primary); background: #F8FAFC; }
+    .nav-tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--accent);
+      background: #F0FDFA;
+    }
+    .tab-badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      color: #334155;
+    }
+    .nav-tab.active .tab-badge { background: var(--accent); color: #FFFFFF; }
+
+    .dash-view { display: none; }
+    .dash-view.active { display: block; animation: fadeInTab 0.25s ease; }
+    @keyframes fadeInTab {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .floating-home {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: #1B365D;
+      color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.25);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.81rem;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.3);
+    }
+    .floating-home:hover { background: #0D9488; }
+
+    .container { max-width: 1460px; margin: 0 auto; padding: 18px 20px 68px; }
+
+    /* ================= NOTIFICACIÓN / TOAST ================= */
+    .toast-msg {
+      position: fixed;
+      top: 76px;
+      right: 24px;
+      z-index: 2000;
+      background: #1E293B;
+      color: #FFFFFF;
+      border-left: 5px solid #14B8A6;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      display: none;
+      max-width: 390px;
+    }
+    .toast-msg.error { border-left-color: #EF4444; background: #450A0A; }
+
+    /* ================= ZONA DE CARGA EXCEL ================= */
+    .upload-wrapper {
+      min-height: 62vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 0;
+    }
+    .upload-zone {
+      max-width: 740px;
+      width: 100%;
+      background: #FFFFFF;
+      border: 2.5px dashed #94A3B8;
+      border-radius: 20px;
+      padding: 44px 32px;
+      text-align: center;
+      transition: all 0.2s ease;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    }
+    .upload-zone.dragover {
+      border-color: var(--accent);
+      background: #F0FDFA;
+      transform: translateY(-2px);
+    }
+    .upload-icon {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      background: #CCFBF1;
+      color: #0F766E;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      font-weight: 800;
+    }
+    .upload-zone h2 { font-size: 1.32rem; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+    .upload-zone p { font-size: 0.9rem; color: var(--muted); max-width: 560px; margin: 0 auto 22px; }
+    .upload-btns-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .btn-upload-primary {
+      background: linear-gradient(135deg, #1B365D 0%, #0D9488 100%);
+      color: #FFFFFF;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(13, 148, 136, 0.3);
+    }
+    .btn-upload-sample {
+      background: #F0FDFA;
+      color: #0F766E;
+      border: 2px solid #0D9488;
+      padding: 11px 22px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+    .btn-upload-sample:hover { background: #0D9488; color: #FFFFFF; }
+    .upload-hint {
+      margin-top: 20px;
+      font-size: 0.77rem;
+      color: #475569;
+      background: #F8FAFC;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: inline-block;
+    }
+
+    /* ================= BARRA DE ARCHIVO Y CONTROLES GLOBALES ================= */
+    .file-loaded-bar {
+      background: linear-gradient(to right, #ECFDF5, #F0FDFA);
+      border: 1px solid #99F6E4;
+      border-radius: 12px;
+      padding: 11px 18px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .file-loaded-info { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: #065F46; }
+    .file-loaded-info strong { color: #0F766E; }
+    .file-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-change-excel {
+      background: #FFFFFF;
+      border: 1.5px solid #0D9488;
+      color: #0F766E;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-change-excel:hover { background: #0D9488; color: #FFFFFF; }
+
+    /* SELECTOR DE PARROQUIA + VARIABLES X/Y + FILTROS SINCRONIZADOS */
+    .global-control-box {
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .selector-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .selector-top span {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .user-friendly-hint {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: #1E3A8A;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .parroquia-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill:hover { border-color: var(--accent); background: #F0FDFA; transform: translateY(-1px); }
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
+    }
+
+    .vars-and-filters-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      align-items: end;
+    }
+    .filter-group label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .filter-group.var-x label { color: #0F766E; }
+    .filter-group.var-y label { color: #5B21B6; }
+    .filter-group select, .filter-group button {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      font-size: 0.82rem;
+      font-family: inherit;
+      font-weight: 600;
+      background: #F8FAFC;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .filter-group.var-x select { border: 1.5px solid #0D9488; background: #F0FDFA; color: #0F766E; }
+    .filter-group.var-y select { border: 1.5px solid #7C3AED; background: #F5F3FF; color: #5B21B6; }
+    .btn-reset {
+      background: var(--primary) !important;
+      color: #fff !important;
+      font-weight: 700 !important;
+      border: none !important;
+    }
+    .btn-reset:hover { background: var(--primary-light) !important; }
+
+    /* ================= CAJA EXPLICATIVA DE CADA INCISO (DASHBOARD 1 Y 2) ================= */
+    .inciso-guide-box {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-left: 4px solid #2563EB;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.81rem;
+      color: #1E3A8A;
+      line-height: 1.48;
+    }
+    .inciso-guide-box strong { color: #1E40AF; }
+    .inciso-guide-box.teal {
+      background: #F0FDFA;
+      border-color: #99F6E4;
+      border-left-color: #0D9488;
+      color: #134E4A;
+    }
+    .inciso-guide-box.teal strong { color: #0F766E; }
+    .inciso-guide-box.purple {
+      background: #F5F3FF;
+      border-color: #DDD6FE;
+      border-left-color: #7C3AED;
+      color: #4C1D95;
+    }
+    .inciso-guide-box.purple strong { color: #5B21B6; }
+
+    /* ================= TARJETAS DE DEFINICIÓN DE VARIABLES ================= */
+    .vars-definition-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 820px) { .vars-definition-grid { grid-template-columns: 1fr; } }
+    .var-def-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--accent);
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .var-def-card.resp { border-left-color: var(--purple); }
+    .var-def-tag {
+      display: inline-block;
+      font-size: 0.69rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #CCFBF1;
+      color: #0F766E;
+      margin-bottom: 6px;
+    }
+    .var-def-card.resp .var-def-tag { background: #EDE9FE; color: #5B21B6; }
+    .var-def-card h3 { font-size: 0.96rem; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+    .var-def-card p { font-size: 0.81rem; color: var(--muted); }
+
+    /* ================= PANELES, GRIDS Y KPIs ================= */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      margin-bottom: 16px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-header h2 { font-size: 0.96rem; font-weight: 800; color: var(--primary); }
+    .panel-header span { font-size: 0.76rem; color: var(--muted); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 13px 15px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .kpi-card.accent { border-top-color: var(--accent); }
+    .kpi-card.stat { border-top-color: var(--purple); }
+    .kpi-card.warn { border-top-color: var(--warn); }
+    .kpi-card.danger { border-top-color: #EF4444; }
+    .kpi-card.green { border-top-color: #10B981; }
+    .kpi-title { font-size: 0.71rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-value { font-size: 1.28rem; font-weight: 800; color: var(--primary); margin: 4px 0 2px; }
+    .kpi-card.accent .kpi-value { color: #0F766E; }
+    .kpi-card.stat .kpi-value { color: #5B21B6; }
+    .kpi-card.warn .kpi-value { color: #B45309; }
+    .kpi-card.danger .kpi-value { color: #DC2626; }
+    .kpi-card.green .kpi-value { color: #059669; }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-map {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-4-charts {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1180px) {
+      .grid-4-charts { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 980px) {
+      .grid-2, .grid-map { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .grid-4-charts { grid-template-columns: 1fr; }
+    }
+
+    .dist-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .dist-card h3 { font-size: 0.81rem; font-weight: 800; color: var(--primary); margin-bottom: 2px; line-height: 1.25; }
+    .dist-card p { font-size: 0.7rem; color: var(--muted); margin-bottom: 8px; line-height: 1.3; }
+    .dist-chart-box { position: relative; height: 215px; width: 100%; overflow: hidden; }
+    .dist-chart-box canvas { display: block; width: 100% !important; height: 100% !important; }
+    .chart-box-sm { position: relative; height: 210px; width: 100%; }
+    .plotly-box { width: 100%; height: 430px; }
+    .plotly-box-sm { width: 100%; height: 340px; }
+    .plotly-box-3d { width: 100%; height: 520px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; }
+
+    /* MAPA */
+    #map { height: 410px; width: 100%; border-radius: 10px; border: 1px solid var(--border); z-index: 1; }
+    .parr-ficha {
+      margin-top: 10px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .parr-ficha strong { color: var(--primary); font-size: 0.87rem; }
+    .parroquia-marker {
+      background: #1B365D;
+      color: #fff;
+      border: 2.5px solid #fff;
+      border-radius: 12px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+      text-align: center;
+      cursor: pointer;
+    }
+    .parroquia-marker.selected {
+      background: #0D9488;
+      border-color: #FEF08A;
+      transform: scale(1.13);
+      z-index: 999 !important;
+    }
+    .parroquia-marker small { display: block; font-size: 9.5px; font-weight: 500; color: #E2E8F0; }
+
+    /* CAJAS DE INTERPRETACIÓN */
+    .interp-box {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 12px 15px;
+      font-size: 0.84rem;
+      color: #1E293B;
+      margin-top: 12px;
+    }
+    .interp-box.teal { border-left-color: var(--accent); background: #F0FDFA; }
+    .interp-box.purple { border-left-color: var(--purple); background: #F5F3FF; }
+    .interp-box.amber { border-left-color: var(--warn); background: #FFFBEB; }
+
+    /* BUSCADOR DE LA TABLA DE TERRENOS */
+    .table-search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .table-search-bar input {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1.5px solid #0D9488;
+      font-family: inherit;
+      font-size: 0.82rem;
+      width: 260px;
+      background: #FFFFFF;
+    }
+
+    /* CONTROLES DEL LABORATORIO INTERACTIVO DASHBOARD 1 */
+    .lab-h1-controls {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+    }
+    .lab-h1-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .lab-h1-pill-val {
+      background: var(--purple);
+      color: #FFFFFF;
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-size: 0.81rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .robust-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: #5B21B6;
+      background: #F5F3FF;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px solid #C4B5FD;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+    }
+    .robust-toggle-label:hover { background: #EDE9FE; }
+
+    .lab-h1-split {
+      display: grid;
+      grid-template-columns: 0.85fr 1.35fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) { .lab-h1-split { grid-template-columns: 1fr; } }
+    .lab-h1-metrics-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* ECUACIÓN Y FÓRMULA */
+    .equation-banner {
+      background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+      color: #FFFFFF;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .eq-block {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 10px 16px;
+    }
+    .eq-label { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.04em; color: #94A3B8; font-weight: 700; }
+    .eq-formula { font-size: 1.06rem; font-weight: 800; color: #5EEAD4; font-family: 'Courier New', monospace; margin-top: 2px; }
+    .eq-formula.sim { color: #FCD34D; }
+
+    /* SIMULADOR DE FUNCIÓN DE COSTO (DIALES θ₀ Y θ₁) */
+    .sim-dials-panel {
+      background: #FFFFFF;
+      border: 1.5px solid #C4B5FD;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(124, 58, 237, 0.06);
+    }
+    .sim-dials-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sim-dials-top h3 { font-size: 0.96rem; font-weight: 800; color: var(--primary); }
+    .btn-reset-opt {
+      background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+      color: #FFFFFF;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+    }
+    .btn-reset-opt:hover { transform: translateY(-1px); }
+
+    .two-dials-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .two-dials-grid { grid-template-columns: 1fr; } }
+    .theta-dial-card {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .theta-dial-card.t0-card { border-left: 4px solid #7C3AED; }
+    .theta-dial-card.t1-card { border-left: 4px solid #1B365D; }
+    .theta-dial-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .theta-dial-header label { font-size: 0.84rem; font-weight: 800; color: var(--primary); }
+    .theta-input-wrap { display: flex; align-items: center; gap: 6px; }
+    .theta-num-input {
+      width: 125px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #94A3B8;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: right;
+      background: #FFFFFF;
+      color: var(--primary);
+    }
+    .theta-val-badge {
+      background: #1B365D;
+      color: #FFFFFF;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .t0-card .theta-val-badge { background: #7C3AED; }
+
+    input[type="range"].smooth-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      outline: none;
+      cursor: pointer;
+      margin: 8px 0 6px;
+      touch-action: pan-x;
+      will-change: transform;
+    }
+    input[type="range"].smooth-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1B365D;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      cursor: grab;
+      transition: transform 0.08s ease-out;
+    }
+    input[type="range"].smooth-slider:active::-webkit-slider-thumb {
+      cursor: grabbing;
+      transform: scale(1.15);
+    }
+    .t0-card input[type="range"].smooth-slider::-webkit-slider-thumb { background: #7C3AED; }
+    .slider-bounds {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .min-global-banner {
+      background: linear-gradient(135deg, #FEF2F2 0%, #FFFBEB 100%);
+      border: 1.5px solid #FCA5A5;
+      border-left: 5px solid #EF4444;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .min-global-banner h3 {
+      font-size: 0.93rem;
+      font-weight: 800;
+      color: #991B1B;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .red-dot-indicator {
+      width: 12px; height: 12px; border-radius: 50%; background: #EF4444; box-shadow: 0 0 8px #EF4444; display: inline-block;
+    }
+    .amber-dot-indicator {
+      width: 12px; height: 12px; border-radius: 50%; background: #F59E0B; border: 1.5px solid #0F172A; display: inline-block;
+    }
+    .min-coords-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .coord-pill {
+      background: #FFFFFF;
+      border: 1px solid #FECACA;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .coord-pill span { color: #DC2626; }
+    .coord-pill.amber { border-color: #FCD34D; background: #FFFBEB; }
+    .coord-pill.amber span { color: #B45309; }
+
+    /* TABLAS */
+    .table-wrap { max-height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--primary);
+      color: #fff;
+      text-align: left;
+      padding: 9px 11px;
+      font-weight: 600;
+      z-index: 2;
+      cursor: pointer;
+    }
+    tbody td { padding: 8px 11px; border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: #F1F5F9; }
+    tbody tr.row-optima { background: #F0FDF4; }
+    tbody tr.row-optima:hover { background: #DCFCE7; }
+    tbody tr.row-section-divider td {
+      background: #E2E8F0;
+      color: #0F172A;
+      font-weight: 800;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 7px 11px;
+    }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.71rem; font-weight: 700; }
+    .tag-urb { background: #DBEAFE; color: #1E40AF; }
+    .tag-rur { background: #E2E8F0; color: #334155; }
+    .tag-si { background: #DCFCE7; color: #166534; }
+    .tag-no { background: #FEE2E2; color: #991B1B; }
+    .tag-opt { background: #0D9488; color: #FFFFFF; }
+    .tag-rank { background: #FEF08A; color: #854D0E; border: 1px solid #FACC15; }
+    a.link-anuncio { color: #0369A1; font-weight: 600; text-decoration: none; }
+    a.link-anuncio:hover { text-decoration: underline; }
+
+    /* ================= PESTAÑA 3: CONCLUSIONES CONCRETAS Y TABLA GENERAL ================= */
+    .winner-card-hero {
+      background: linear-gradient(135deg, #064E3B 0%, #0F766E 100%);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 25px rgba(6, 78, 59, 0.22);
+      border: 2px solid #34D399;
+    }
+    .winner-badge {
+      display: inline-block;
+      background: #FEF08A;
+      color: #854D0E;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+    .winner-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.3fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (max-width: 880px) { .winner-grid { grid-template-columns: 1fr; } }
+    .winner-main-info h3 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin-bottom: 6px;
+    }
+    .winner-price-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .winner-stat-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+    .winner-stat-pill span { display: block; font-size: 0.7rem; color: #A7F3D0; text-transform: uppercase; font-weight: 700; }
+    .winner-stat-pill strong { font-size: 1.08rem; color: #FFFFFF; font-weight: 800; }
+    .winner-reasons-box {
+      background: rgba(15, 23, 42, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .winner-reasons-box h4 {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #FDE047;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .winner-reasons-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .winner-reasons-list li {
+      font-size: 0.86rem;
+      color: #F8FAFC;
+      margin-bottom: 8px;
+      padding-left: 22px;
+      position: relative;
+      line-height: 1.45;
+    }
+    .winner-reasons-list li::before {
+      content: "✔";
+      position: absolute;
+      left: 0;
+      color: #34D399;
+      font-weight: 800;
+    }
+    .winner-reasons-list li:last-child { margin-bottom: 0; }
+
+    .bivar-plain-card {
+      background: #F5F3FF;
+      border: 1.5px solid #C4B5FD;
+      border-left: 6px solid var(--purple);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+    }
+    .bivar-plain-card h3 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: #4C1D95;
+      margin-bottom: 8px;
+    }
+    .bivar-plain-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 820px) { .bivar-plain-grid { grid-template-columns: 1fr; } }
+    .bivar-mini-box {
+      background: #FFFFFF;
+      border: 1px solid #DDD6FE;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .bivar-mini-box span { display: block; font-size: 0.72rem; font-weight: 800; color: var(--purple); text-transform: uppercase; }
+    .bivar-mini-box strong { display: block; font-size: 1.12rem; color: var(--primary); margin: 3px 0; }
+    .bivar-mini-box p { font-size: 0.8rem; color: #475569; line-height: 1.4; }
+
+    .general-table-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .general-table-card h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    /* NUEVO BLOQUE DE ANÁLISIS GENERAL DASHBOARD 1 Y DASHBOARD 2 */
+    .dash-general-analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 880px) { .dash-general-analysis-grid { grid-template-columns: 1fr; } }
+    .dash-analysis-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .dash-analysis-card.d2 {
+      border-top-color: var(--purple);
+    }
+    .dash-analysis-card h3 {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dash-analysis-card p {
+      font-size: 0.86rem;
+      color: #334155;
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .dash-analysis-card p:last-child { margin-bottom: 0; }
+
+    .synthesis-box {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      border-left: 5px solid #10B981;
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-top: 16px;
+      color: #F8FAFC;
+    }
+    .synthesis-box h3 { font-size: 0.98rem; font-weight: 800; color: #5EEAD4; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .synthesis-box p { font-size: 0.89rem; color: #E2E8F0; line-height: 1.65; margin-bottom: 10px; }
+    .synthesis-box p:last-child { margin-bottom: 0; }
+    .synthesis-box b { color: #FFFFFF; }
+    .synthesis-extra-arg {
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 12px;
+      margin-top: 12px;
+      font-size: 0.86rem !important;
+      color: #CBD5E1 !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NOTIFICACIÓN NO INTRUSIVA -->
+  <div id="toast-msg" class="toast-msg"></div>
+
+  <!-- ================= 1. VISTA PORTADA ================= -->
+  <section id="vista-portada">
+    <div class="cover-spacer"></div>
+    <div class="cover-center">
+      <div class="cover-pill">ESTADÍSTICA APLICADA · CUENCA Y AZUAY</div>
+      <h1>Análisis de Terrenos — Cuenca y Azuay</h1>
+      <div class="cover-subtitle">Guía Visual de Precios, Comparativa por Parroquias y Recomendación de Compra</div>
+
+      <div class="cover-author-line">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span>Autor: James Fanis</span>
+      </div>
+
+      <p class="cover-desc">Explora de forma sencilla cuánto cuesta el metro cuadrado en cada parroquia, compara terrenos con o sin servicios y descubre cuál es la mejor opción para invertir.</p>
+
+      <div class="cover-cards">
+        <div class="cover-card-item">
+          <div class="cover-card-icons">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+              <line x1="9" y1="3" x2="9" y2="18" />
+              <line x1="15" y1="6" x2="15" y2="21" />
+            </svg>
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </div>
+          <strong>1. Mapa y Precios por Zona</strong>
+          <span>Filtra por parroquia, mira los precios reales y explora el listado completo</span>
+        </div>
+
+        <div class="cover-card-item">
+          <div class="cover-card-icons">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 3 3 21 21 21" />
+              <line x1="5" y1="18" x2="19" y2="6" />
+              <circle cx="8" cy="12" r="1.3" />
+              <circle cx="13" cy="14" r="1.3" />
+              <circle cx="16" cy="8" r="1.3" />
+            </svg>
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+          </div>
+          <strong>2. Relación entre Variables</strong>
+          <span>Descubre cómo sube o baja el precio según el tamaño del terreno</span>
+        </div>
+
+        <div class="cover-card-item">
+          <div class="cover-card-icons">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <polyline points="9 15 11 17 15 13" />
+            </svg>
+          </div>
+          <strong>3. Conclusiones y Mejor Terreno</strong>
+          <span>Tabla general comparativa y recomendación del lote ganador</span>
+        </div>
+      </div>
+
+      <div class="cover-actions">
+        <button type="button" class="btn-enter" onclick="mostrarAnalisis()">
+          Ingresar a Explorar Terrenos <span>→</span>
+        </button>
+        <button type="button" class="btn-secondary-cover" onclick="mostrarIntro()">
+          ¿Cómo funciona? (Guía Rápida)
+        </button>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      © 2026 James Fanis · Universidad de Cuenca · Azuay, Ecuador
+    </div>
+  </section>
+
+  <!-- ================= 2. VISTA INTRODUCCIÓN INTERACTIVA Y EN LENGUAJE CLARO ================= -->
+  <section id="vista-intro" class="hidden">
+    <div class="intro-container">
+      <div class="intro-topbar">
+        <button type="button" class="btn-nav-solid" onclick="mostrarPortada()">← Volver a Portada</button>
+        <button type="button" class="btn-enter" style="padding:10px 22px; font-size:0.88rem;" onclick="mostrarAnalisis()">
+          Ir directo a los Terrenos <span>→</span>
+        </button>
+      </div>
+
+      <div class="intro-hero">
+        <div class="pill-tag">EXPLICACIÓN SENCILLA · PARA TODO EL PÚBLICO</div>
+        <h2>¿Para qué sirve esta página y cómo te ayuda a elegir un buen terreno?</h2>
+        <p>Cuando buscas comprar un terreno en Cuenca o en cualquier parroquia del Azuay, los precios cambian muchísimo: un lote pequeño dentro de la ciudad puede costar más que una finca grande en el campo. Esta página organiza los datos reales, te muestra cuánto cuesta realmente cada metro cuadrado y te dice cuál es el mejor terreno según tus filtros.</p>
+      </div>
+
+      <div class="intro-playground">
+        <div class="intro-playground-head">
+          <h3>1. Pruébalo aquí mismo: ¿Cómo cambia el precio de un terreno en Cuenca?</h3>
+          <span class="playground-badge">Simulador Interactivo en Vivo</span>
+        </div>
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:14px;">Mueve el tamaño del terreno y activa o desactiva sus servicios para entender la lógica de esta plataforma:</p>
+
+        <div class="playground-grid">
+          <div class="pg-controls">
+            <div class="pg-control-row">
+              <div class="pg-label-line">
+                <span>Tamaño del terreno (Metraje):</span>
+                <span id="pg-area-lbl" style="color:#0F766E; font-size:0.95rem;">400 m²</span>
+              </div>
+              <input type="range" id="pg-area-slider" class="smooth-slider" min="200" max="4000" step="50" value="400" oninput="updateIntroPlayground()" />
+              <div class="slider-bounds">
+                <span>200 m² (Lote urbano)</span>
+                <span>2,000 m² (Quinta)</span>
+                <span>4,000 m² (Terreno rural)</span>
+              </div>
+            </div>
+
+            <div class="pg-control-row">
+              <span style="font-size:0.82rem; font-weight:700; color:var(--primary); display:block; margin-bottom:6px;">Selecciona las comodidades del terreno (haz clic):</span>
+              <div class="pg-toggles">
+                <button type="button" class="pg-toggle-btn active" id="pg-btn-serv" onclick="togglePgOption('serv')">✓ Agua y Luz (Servicios)</button>
+                <button type="button" class="pg-toggle-btn active" id="pg-btn-alcant" onclick="togglePgOption('alcant')">✓ Alcantarillado</button>
+                <button type="button" class="pg-toggle-btn active" id="pg-btn-plano" onclick="togglePgOption('plano')">✓ Terreno Plano</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pg-result-card">
+            <div class="lbl">Valor Total Estimado del Terreno</div>
+            <div class="price" id="pg-price-out">$78,000</div>
+            <div class="unit-info" id="pg-unit-out">Equivale a $195.00 por cada m² · Perfil Óptimo</div>
+            <div class="plain-explain" id="pg-explain-out">
+              Al tener todos los servicios y ser plano, este terreno entra en el <b>Perfil Óptimo</b>: cuesta más por metro cuadrado, pero está listo para construir sin gastos extra de urbanización.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glossary-panel">
+        <h3>2. Traductor: ¿Qué significan los términos de esta página en palabras sencillas?</h3>
+        <p style="font-size:0.85rem; color:var(--muted);">Haz clic en cada botón para leer una explicación fácil con ejemplos reales:</p>
+
+        <div class="glossary-tabs">
+          <button type="button" class="g-tab active" onclick="selectGlossaryTab(0, this)">Promedio vs. Mediana</button>
+          <button type="button" class="g-tab" onclick="selectGlossaryTab(1, this)">Dispersión y Caja (Boxplot)</button>
+          <button type="button" class="g-tab" onclick="selectGlossaryTab(2, this)">Línea de Tendencia (Regresión)</button>
+          <button type="button" class="g-tab" onclick="selectGlossaryTab(3, this)">Residuos (¿Es caro o barato?)</button>
+          <button type="button" class="g-tab" onclick="selectGlossaryTab(4, this)">Perfil Óptimo de Compra</button>
+        </div>
+
+        <div class="glossary-content-box" id="glossary-display">
+          <h4>Promedio (Media) vs. Mediana: ¿Cuál es el precio "normal"?</h4>
+          <p>Imagina que en una parroquia hay 4 terrenos de $60,000 y una hacienda gigante de $500,000. El <b>Promedio</b> sube a $148,000 y te engaña haciéndote creer que todo es carísimo. En cambio, la <b>Mediana</b> ordena los terrenos de menor a mayor y toma el del justo medio ($60,000).</p>
+          <div class="glossary-example">
+            <strong>Regla práctica en esta web:</strong> Cuando veas que la Media y la Mediana son muy distintas, fíjate siempre en la <b>Mediana</b> para saber cuánto cuesta realmente un lote típico en esa parroquia.
+          </div>
+        </div>
+      </div>
+
+      <div class="intro-card">
+        <h3>3. Recorrido paso a paso: ¿Cómo usar la página?</h3>
+        <p style="font-size:0.85rem; color:var(--muted);">Haz clic en cada paso para ver qué puedes hacer:</p>
+
+        <div class="steps-interactive-grid">
+          <button type="button" class="step-btn-card active" onclick="selectStepTab(0, this)">
+            <div class="step-num">1</div>
+            <h4>Cargar los Datos</h4>
+            <span>Excel propio o ejemplo</span>
+          </button>
+          <button type="button" class="step-btn-card" onclick="selectStepTab(1, this)">
+            <div class="step-num">2</div>
+            <h4>Elegir Parroquia</h4>
+            <span>Mapa o botones superiores</span>
+          </button>
+          <button type="button" class="step-btn-card" onclick="selectStepTab(2, this)">
+            <div class="step-num">3</div>
+            <h4>Ver Precios y Tabla</h4>
+            <span>Pestaña 1 (Exploración)</span>
+          </button>
+          <button type="button" class="step-btn-card" onclick="selectStepTab(3, this)">
+            <div class="step-num">4</div>
+            <h4>Comparar 2 Variables</h4>
+            <span>Pestaña 2 (Gráficas)</span>
+          </button>
+          <button type="button" class="step-btn-card" onclick="selectStepTab(4, this)">
+            <div class="step-num">5</div>
+            <h4>Ver el Mejor Terreno</h4>
+            <span>Pestaña 3 (Conclusiones)</span>
+          </button>
+        </div>
+
+        <div class="step-detail-panel" id="step-detail-display">
+          <strong>Paso 1 — Cargar los Datos:</strong> Al entrar verás dos opciones: subir tu propio archivo de Excel (<code>.xlsx</code> o <code>.csv</code>) con tu lista de terrenos, o presionar el botón verde <b>"Cargar Datos de Ejemplo"</b> para explorar al instante terrenos reales de parroquias de Cuenca y Azuay.
+        </div>
+      </div>
+
+      <div class="intro-footer-cta">
+        <div>
+          <strong style="color:var(--primary); font-size:0.96rem; display:block;">¿Todo claro? Ahora explora los datos reales en las 3 pestañas</strong>
+          <span style="font-size:0.83rem; color:var(--muted);">Puedes cambiar filtros, variables y parroquias libremente en cualquier momento.</span>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-nav-solid" onclick="mostrarPortada()">← Portada</button>
+          <button type="button" class="btn-enter" style="padding:11px 24px; font-size:0.9rem;" onclick="mostrarAnalisis()">
+            Abrir Dashboards Analíticos <span>→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 3. APLICACIÓN PRINCIPAL (3 PESTAÑAS) ================= -->
+  <section id="vista-analisis" class="hidden">
+    <header>
+      <div>
+        <h1>Análisis de Terrenos — Cuenca y Azuay</h1>
+        <p id="header-subtitle">Carga tu base de datos en Excel (.xlsx, .xls, .csv) o usa los datos de ejemplo para iniciar</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-cover-back" onclick="mostrarPortada()">← Portada</button>
+        <button type="button" class="btn-cover-back" onclick="mostrarIntro()">Guía Fácil</button>
+        <div class="badge-header" id="active-scope-badge">Esperando datos</div>
+      </div>
+    </header>
+
+    <!-- BARRA DE NAVEGACIÓN STICKY CON 3 PESTAÑAS -->
+    <nav class="dashboard-nav">
+      <div class="dashboard-nav-inner">
+        <button type="button" class="nav-tab active" id="btn-tab-h1" onclick="switchTab('h1')">
+          1. Mapa, Precios y Listado de Terrenos
+          <span class="tab-badge" id="badge-h1">Sin datos</span>
+        </button>
+        <button type="button" class="nav-tab" id="btn-tab-h2" onclick="switchTab('h2')">
+          2. Relación entre 2 Variables y Simulador
+          <span class="tab-badge" id="badge-h2">Gráficas</span>
+        </button>
+        <button type="button" class="nav-tab" id="btn-tab-h3" onclick="switchTab('h3')">
+          3. Conclusiones, Tabla General y Mejor Terreno
+          <span class="tab-badge" id="badge-h3">Veredicto</span>
+        </button>
+      </div>
+    </nav>
+
+    <button type="button" class="floating-home" onclick="mostrarPortada()">↑ Portada</button>
+
+    <div class="container">
+      <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleFileSelect(event)" />
+
+      <!-- PANTALLA DE SUBIDA DE ARCHIVO -->
+      <div id="upload-screen" class="upload-wrapper">
+        <div class="upload-zone drop-zone-target">
+          <div class="upload-icon">XLSX</div>
+          <h2>Sube tu archivo de datos de terrenos o carga el dataset de ejemplo</h2>
+          <p>Arrastra y suelta aquí tu libro de Excel (<strong>.xlsx</strong>, <strong>.xls</strong> o <strong>.csv</strong>), selecciónalo desde tu equipo, o prueba al instante con los datos reales de muestra de Cuenca y Azuay.</p>
+          <div class="upload-btns-row">
+            <button type="button" class="btn-upload-primary" onclick="document.getElementById('excel-file-input').click()">
+              Seleccionar Archivo Excel
+            </button>
+            <button type="button" class="btn-upload-sample" onclick="loadSampleData()">
+              Cargar Datos de Ejemplo (Cuenca/Azuay)
+            </button>
+          </div>
+          <div class="upload-hint">
+            Columnas soportadas: <strong>Parroquia, Metraje/Área (m²), Valor/Precio (USD), $/m², Zona (Urbano/Rural), Alcantarillado (Sí/No), Servicios Básicos (Sí/No), Topografía (Plano/Irregular), Nombre/Registrante y Enlace</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- ESPACIO DE TRABAJO ACTIVO -->
+      <div id="main-workspace" style="display:none;">
+        <!-- BARRA DE ARCHIVO ACTIVO -->
+        <div class="file-loaded-bar">
+          <div class="file-loaded-info">
+            <div>
+              Fuente activa: <strong class="loaded-filename-lbl">datos.xlsx</strong>
+              (<span class="loaded-total-rows-lbl">0</span> terrenos válidos en <span class="loaded-parroquias-count-lbl">0</span> parroquias)
+            </div>
+          </div>
+          <div class="file-bar-actions">
+            <button type="button" class="btn-change-excel" onclick="loadSampleData()">Cargar Datos de Ejemplo</button>
+            <button type="button" class="btn-change-excel" onclick="document.getElementById('excel-file-input').click()">Cambiar Archivo Excel</button>
+          </div>
+        </div>
+
+        <!-- SELECTOR GLOBAL DE PARROQUIA + VARIABLES X/Y + CRITERIOS DE COMPRA -->
+        <div class="global-control-box">
+          <div class="selector-top">
+            <span>Panel de Control Interactivo (Explora y filtra a tu gusto — sincroniza las 3 pestañas):</span>
+            <span style="color:var(--accent);" id="scope-summary-lbl">Alcance: Todas las parroquias</span>
+          </div>
+          <div class="user-friendly-hint">
+            <span>💡</span>
+            <span><strong>¿Cómo usar este panel?</strong> Haz clic en una <b>parroquia</b>, elige las <b>2 variables</b> que quieres comparar (Eje X y Eje Y) y filtra por servicios o zona. Toda la página y la recomendación del <b>Mejor Terreno</b> se actualizarán automáticamente.</span>
+          </div>
+          <div class="parroquia-pills" id="parroquia-pills"></div>
+
+          <div class="vars-and-filters-grid">
+            <div class="filter-group var-x">
+              <label for="sel-var-x">Variable 1 (Eje X · Causa)</label>
+              <select id="sel-var-x" onchange="onVariableAxisChange()">
+                <option value="m" selected>Metraje (m²)</option>
+                <option value="vm2">Valor por m² ($/m²)</option>
+                <option value="v">Valor Económico (USD)</option>
+              </select>
+            </div>
+            <div class="filter-group var-y">
+              <label for="sel-var-y">Variable 2 (Eje Y · Resultado)</label>
+              <select id="sel-var-y" onchange="onVariableAxisChange()">
+                <option value="v" selected>Valor Económico (USD)</option>
+                <option value="vm2">Valor por m² ($/m²)</option>
+                <option value="m">Metraje (m²)</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-parroquia">Parroquia (Lista)</label>
+              <select id="f-parroquia" onchange="selectParroquiaGlobal(this.value)">
+                <option value="ALL">Todas las parroquias</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-zona">Zona (Rural / Urbano)</label>
+              <select id="f-zona" onchange="updateAllViews()">
+                <option value="ALL">Todas (Urbano y Rural)</option>
+                <option value="Urbano">Urbano</option>
+                <option value="Rural">Rural</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-topo">Topografía (Plano / Irreg.)</label>
+              <select id="f-topo" onchange="updateAllViews()">
+                <option value="ALL">Todas</option>
+                <option value="Plano">Plano</option>
+                <option value="Irregular">Irregular</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-alcant">Alcantarillado</label>
+              <select id="f-alcant" onchange="updateAllViews()">
+                <option value="ALL">Todos</option>
+                <option value="Si">Sí</option>
+                <option value="No">No</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-serv">Servicios Básicos</label>
+              <select id="f-serv" onchange="updateAllViews()">
+                <option value="ALL">Todos</option>
+                <option value="Si">Sí</option>
+                <option value="No">No</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="f-decision">Criterio Decisión Compra</label>
+              <select id="f-decision" onchange="updateAllViews()">
+                <option value="ALL">Todos los terrenos</option>
+                <option value="OPTIMO">Perfil Óptimo (Plano + Alc. + Serv.)</option>
+                <option value="ECONOMICO_M2">Económicos (Bajo mediana $/m²)</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <button type="button" class="btn-reset" onclick="resetFilters()">Restablecer Todo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- DASHBOARD / PESTAÑA 1: MAPA, PARROQUIA, VARIABLES Y ESTADÍSTICA       -->
+        <!-- ===================================================================== -->
+        <div id="view-h1" class="dash-view active">
+          <!-- DEFINICIÓN EXPLÍCITA DE VARIABLES X E Y -->
+          <div class="vars-definition-grid">
+            <div class="var-def-card">
+              <span class="var-def-tag">Variable 1 Seleccionada (Eje <i>X</i>)</span>
+              <h3 id="def-x-title">Metraje (<i>X</i>) — Unidad: metros cuadrados (m²)</h3>
+              <p id="def-x-desc">Variable base elegida para observar cómo influye en la segunda variable.</p>
+            </div>
+            <div class="var-def-card resp">
+              <span class="var-def-tag">Variable 2 Seleccionada (Eje <i>Y</i>)</span>
+              <h3 id="def-y-title">Valor Económico (<i>Y</i>) — Unidad: Dólares (USD)</h3>
+              <p id="def-y-desc">Variable resultado que cambia según el comportamiento de X.</p>
+            </div>
+          </div>
+
+          <!-- INDICADORES DE DECISIÓN DE COMPRA -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-title">Terrenos Filtrados (<i>n</i>)</div>
+              <div class="kpi-value" id="h1-n">0</div>
+              <div class="kpi-sub" id="h1-n-sub">100% del total cargado</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-title">Listos para Construir (Óptimos)</div>
+              <div class="kpi-value" id="h1-opt-count">0 lotes</div>
+              <div class="kpi-sub" id="h1-opt-sub">Plano + Alcantarillado + Servicios</div>
+            </div>
+            <div class="kpi-card accent">
+              <div class="kpi-title">Más Barato por m²</div>
+              <div class="kpi-value" id="h1-min-vm2">$0.00/m²</div>
+              <div class="kpi-sub" id="h1-min-vm2-sub">—</div>
+            </div>
+            <div class="kpi-card stat">
+              <div class="kpi-title">Más Barato en Precio Total</div>
+              <div class="kpi-value" id="h1-min-val">$0</div>
+              <div class="kpi-sub" id="h1-min-val-sub">—</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-title">Diferencia con Servicios Básicos</div>
+              <div class="kpi-value" id="h1-brecha-serv">+0.0%</div>
+              <div class="kpi-sub" id="h1-brecha-sub">Con serv. vs Sin serv.</div>
+            </div>
+          </div>
+
+          <!-- INCISOS 1 Y 2: MAPA INTERACTIVO Y COMPARATIVA POR CARACTERÍSTICAS / SERVICIOS -->
+          <div class="grid-map">
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-header">
+                <h2>1. Mapa Interactivo de Cuenca y Azuay — Selección de Parroquia</h2>
+                <span>Haz clic en un marcador</span>
+              </div>
+              <div class="inciso-guide-box">
+                <strong>¿Cómo funciona y qué saca este inciso?</strong> Muestra la ubicación geográfica de cada parroquia en el mapa. Al hacer clic sobre cualquier etiqueta azul, filtra automáticamente toda la página para mostrarte <b>cuántos terrenos hay y cuánto cuestan en promedio en esa parroquia</b>.
+              </div>
+              <div id="map"></div>
+              <div class="parr-ficha" id="parr-ficha">
+                <strong>Vista General:</strong> Haz clic en cualquier marcador del mapa o utiliza los botones de parroquia superiores para actualizar todos los análisis.
+              </div>
+            </div>
+
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-header">
+                <h2>2. Comparativa por Características y Servicios</h2>
+                <select id="sel-group-compare" onchange="renderHoja1()" style="padding:5px 9px; border-radius:7px; border:1px solid #CBD5E1; font-size:0.78rem; font-weight:700; color:var(--primary);">
+                  <option value="s">Agrupar por Servicios Básicos (Sí / No)</option>
+                  <option value="a">Agrupar por Alcantarillado (Sí / No)</option>
+                  <option value="z">Agrupar por Zona (Urbano / Rural)</option>
+                  <option value="t">Agrupar por Topografía (Plano / Irregular)</option>
+                  <option value="p">Comparar entre Parroquias</option>
+                </select>
+              </div>
+              <div class="inciso-guide-box teal">
+                <strong>¿Cómo funciona y qué saca este inciso?</strong> Agrupa los terrenos según si tienen servicios, alcantarillado, zona urbana/rural o topografía, y saca un gráfico de barras dobles comparando el <b>valor promedio de la Variable Y</b> (barra verde) frente al <b>costo promedio por m²</b> (barra azul).
+              </div>
+              <div style="position:relative; height: 325px; width: 100%;">
+                <canvas id="chartGroupCompare"></canvas>
+              </div>
+              <div class="interp-box teal" id="interp-compra-servicios" style="margin-top:10px; font-size:0.81rem;">
+                Análisis comparativo de precios según infraestructura y topografía.
+              </div>
+            </div>
+          </div>
+
+          <!-- INCISO 3: MEDIDAS DE TENDENCIA CENTRAL Y DISPERSIÓN DE AMBAS VARIABLES (X e Y) -->
+          <div class="panel" style="margin-top:16px;">
+            <div class="panel-header">
+              <h2>3. Resumen Numérico de las 2 Variables Seleccionadas (<i>X</i> y <i>Y</i>)</h2>
+              <span>Promedio, Mediana, Mínimo, Máximo y Variación</span>
+            </div>
+            <div class="inciso-guide-box">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Calcula automáticamente las métricas clave de las 2 variables elegidas (X e Y): saca el <b>Promedio</b>, la <b>Mediana</b> (el valor central real sin distorsión de fincas gigantes), los valores <b>Mínimo y Máximo</b>, y el <b>CV%</b> (barras a la derecha) que mide qué tan parejos o desiguales son los precios.
+            </div>
+
+            <div class="grid-2" style="margin-bottom:12px;">
+              <div class="table-wrap" style="max-height:none;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Estadístico</th>
+                      <th id="th-stat-x">Variable X: Metraje (m²)</th>
+                      <th id="th-stat-y">Variable Y: Valor (USD)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-stats-xy"></tbody>
+                </table>
+              </div>
+
+              <div class="dist-card">
+                <h3>¿Qué tan variados son los precios y tamaños? (CV%)</h3>
+                <p>Si el porcentaje es bajo, los terrenos tienen precios parecidos; si es alto, hay mucha diferencia entre lotes</p>
+                <div class="chart-box-sm"><canvas id="chartCVCompare"></canvas></div>
+              </div>
+            </div>
+
+            <div class="interp-box" id="interp-dispersion-xy">
+              Interpretación sencilla de las medidas de tendencia central y dispersión.
+            </div>
+          </div>
+
+          <!-- INCISO 4: GRÁFICOS ESTADÍSTICOS COMPARATIVOS (4 GRÁFICOS EN UNA SOLA FILA) -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>4. Gráficos Visuales de Distribución</h2>
+                <span>Observa dónde se concentra la mayoría de los terrenos</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label for="sel-var-dist" style="font-size:0.75rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Variable visualizada:</label>
+                <select id="sel-var-dist" onchange="renderHoja1()" style="padding:7px 11px; border-radius:8px; border:1.5px solid var(--accent); font-weight:700; color:var(--primary); background:#F0FDFA;">
+                  <option value="x">Variable 1 (X)</option>
+                  <option value="y">Variable 2 (Y)</option>
+                </select>
+              </div>
+            </div>
+            <div class="inciso-guide-box teal">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Toma la variable que elijas en el selector derecho y dibuja 4 gráficos simultáneos: el <b>Boxplot</b> (saca el rango normal y marca en rojo los terrenos extremos), la <b>Curva KDE</b> (muestra dónde se concentra la mayor oferta), el <b>Histograma</b> (cuenta cuántos lotes hay por tramo) y el <b>Polígono</b> (traza el perfil de frecuencia).
+            </div>
+
+            <div class="grid-4-charts">
+              <div class="dist-card">
+                <h3>Diagrama de Caja (Boxplot)</h3>
+                <p>La caja verde muestra el 50% central de terrenos; los puntos rojos son casos extremos</p>
+                <div class="dist-chart-box"><canvas id="boxplotCanvas"></canvas></div>
+              </div>
+              <div class="dist-card">
+                <h3>Curva de Concentración (KDE)</h3>
+                <p>Muestra dónde se acumula la mayor cantidad de ofertas</p>
+                <div class="dist-chart-box"><canvas id="chartDensidad"></canvas></div>
+              </div>
+              <div class="dist-card">
+                <h3>Histograma por Rangos</h3>
+                <p>Cantidad de terrenos agrupados por tramos de tamaño o precio</p>
+                <div class="dist-chart-box"><canvas id="chartHistograma"></canvas></div>
+              </div>
+              <div class="dist-card">
+                <h3>Polígono de Frecuencias</h3>
+                <p>Línea de tendencia que conecta los rangos de la muestra</p>
+                <div class="dist-chart-box"><canvas id="chartPoligono"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- INCISO 5: LABORATORIO INTERACTIVO DE FORMA, POSICIÓN Y ROBUSTEZ -->
+          <div class="panel" style="border-top: 4px solid var(--purple);">
+            <div class="panel-header">
+              <div>
+                <h2>5. Explorador de Percentiles y Robustez (¿En qué rango está cada terreno?)</h2>
+                <span>Mueve el deslizador para consultar porcentajes acumulados</span>
+              </div>
+              <label class="robust-toggle-label" title="Oculta los terrenos extremadamente grandes o caros para ver el mercado normal">
+                <input type="checkbox" id="chk-h1-no-outliers" onchange="renderHoja1()" />
+                Ocultar Terrenos Extremos (Atípicos)
+              </label>
+            </div>
+            <div class="inciso-guide-box purple">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Al mover la barra deslizante del 1% al 99%, calcula el valor exacto debajo del cual cae ese porcentaje de terrenos (por ejemplo, <i>P90</i> te dice cuánto cuesta como máximo el 90% más barato). Además, la casilla superior permite ocultar terrenos extremos para ver el mercado limpio.
+            </div>
+
+            <div class="lab-h1-controls">
+              <div class="lab-h1-top-row">
+                <label for="slider-h1-pk" style="font-size:0.83rem; font-weight:800; color:var(--primary);">
+                  Desliza para consultar un porcentaje de la muestra (Percentil <i>P<sub>k</sub></i>):
+                </label>
+                <span class="lab-h1-pill-val" id="lbl-h1-pk-val">P90 = —</span>
+              </div>
+              <input type="range" id="slider-h1-pk" class="smooth-slider" min="1" max="99" value="90" oninput="renderHoja1()" />
+              <div class="slider-bounds">
+                <span>1% (Más bajos)</span>
+                <span>25% (Cuartil 1)</span>
+                <span>50% (Mitad exacta)</span>
+                <span>75% (Cuartil 3)</span>
+                <span>99% (Más altos)</span>
+              </div>
+            </div>
+
+            <div class="lab-h1-split">
+              <div class="lab-h1-metrics-col">
+                <div class="kpi-card stat" style="margin-bottom:0;">
+                  <div class="kpi-title">Inclinación de Datos (Asimetría)</div>
+                  <div class="kpi-value" id="h1-skew-val">0.00</div>
+                  <div class="kpi-sub" id="h1-skew-sub">Hacia dónde se cargan los precios</div>
+                </div>
+                <div class="kpi-card accent" style="margin-bottom:0;">
+                  <div class="kpi-title">Concentración (Curtosis)</div>
+                  <div class="kpi-value" id="h1-kurt-val">0.00</div>
+                  <div class="kpi-sub" id="h1-kurt-sub">Qué tan agrupados están</div>
+                </div>
+                <div class="kpi-card warn" style="margin-bottom:0;">
+                  <div class="kpi-title">Efecto de Terrenos Extremos</div>
+                  <div class="kpi-value" id="h1-robust-diff">0.0%</div>
+                  <div class="kpi-sub" id="h1-robust-sub">Diferencia entre promedio y mediana</div>
+                </div>
+              </div>
+
+              <div class="dist-card">
+                <h3>Curva Acumulada (%) y Límite Seleccionado</h3>
+                <p>Muestra el porcentaje acumulado de terrenos desde el más económico hasta el más costoso</p>
+                <div class="dist-chart-box" style="height:255px;"><canvas id="chartOjivaH1"></canvas></div>
+              </div>
+            </div>
+
+            <div class="interp-box purple" id="interp-forma-h1">
+              Explicación en lenguaje claro del percentil seleccionado.
+            </div>
+          </div>
+
+          <!-- INCISO 6: LISTADO DETALLADO DE TERRENOS -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2 id="table-title">6. Listado Completo de Terrenos Analizados</h2>
+              <span>Haz clic en cualquier encabezado de columna para ordenar</span>
+            </div>
+            <div class="inciso-guide-box teal">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Muestra el catálogo individual de todos los lotes que cumplen tus filtros. Saca a relucir en <b>filas verdes con estrella (<span class="tag tag-opt">★</span>)</b> los terrenos en <b>Perfil Óptimo</b> (planos, con alcantarillado y servicios básicos). Puedes ordenar de menor a mayor haciendo clic en cualquier columna o buscar por palabra clave.
+            </div>
+
+            <div class="table-search-bar">
+              <span style="font-size:0.8rem; color:var(--muted);">Tip: Haz clic en <b>$/m²</b> o <b>Valor (USD)</b> para ver primero los más económicos.</span>
+              <input type="text" id="table-quick-search" placeholder="Buscar parroquia, nombre o ID..." oninput="renderTerrenosTable(getFilteredData())" />
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th onclick="sortTableBy('id')">ID ↕</th>
+                    <th onclick="sortTableBy('p')">Parroquia ↕</th>
+                    <th onclick="sortTableBy('z')">Zona ↕</th>
+                    <th onclick="sortTableBy('m')">Metraje (m²) ↕</th>
+                    <th onclick="sortTableBy('v')">Valor (USD) ↕</th>
+                    <th onclick="sortTableBy('vm2')">$/m² ↕</th>
+                    <th onclick="sortTableBy('t')">Topografía ↕</th>
+                    <th onclick="sortTableBy('a')">Alcant. ↕</th>
+                    <th onclick="sortTableBy('s')">Serv. Básicos ↕</th>
+                    <th>Registrante / Info</th>
+                    <th>Enlace</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-terrenos"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- DASHBOARD / PESTAÑA 2: ANÁLISIS BIVARIADO, REGRESIÓN Y RESIDUOS       -->
+        <!-- ===================================================================== -->
+        <div id="view-h2" class="dash-view">
+          <!-- BANNER DE ECUACIONES -->
+          <div class="equation-banner">
+            <div class="eq-block">
+              <div class="eq-label">Fórmula Óptima Calculada (Ŷ = θ₀ + θ₁·X)</div>
+              <div class="eq-formula" id="eq-opt-text">Ŷ = θ₀ + θ₁·X</div>
+            </div>
+            <div class="eq-block">
+              <div class="eq-label">Tu Fórmula Manual (Mueve los controles abajo)</div>
+              <div class="eq-formula sim" id="eq-sim-text">Ŷ_sim = θ₀ + θ₁·X</div>
+            </div>
+            <div class="eq-block">
+              <div class="eq-label">Medida de Error (EMC)</div>
+              <div class="eq-formula" style="color:#F87171;">J(θ₀, θ₁) = (1 / 2m) · Σ(Ŷᵢ − Yᵢ)²</div>
+            </div>
+          </div>
+
+          <!-- INCISO 1: ANÁLISIS BIVARIADO INICIAL -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>1. Relación entre las 2 Variables Seleccionadas (<i>X</i> vs <i>Y</i>)</h2>
+              <span>Covarianza, Correlación de Pearson y Confiabilidad R²</span>
+            </div>
+            <div class="inciso-guide-box purple">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Cruza matemáticamente tu <b>Variable 1 (X)</b> con tu <b>Variable 2 (Y)</b> y saca 3 indicadores clave: la <b>Covarianza</b> (indica si suben juntas o en sentido opuesto), la <b>Correlación <i>r</i></b> (mide qué tan fuerte es su vínculo de −1 a +1) y el <b>R²</b> (porcentaje del precio que depende directamente de X).
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom:10px;">
+              <div class="kpi-card stat">
+                <div class="kpi-title">Covarianza Muestral (S<sub>xy</sub>)</div>
+                <div class="kpi-value" id="h2-cov">0</div>
+                <div class="kpi-sub" id="h2-cov-sub">Dirección en que se mueven juntas</div>
+              </div>
+              <div class="kpi-card warn">
+                <div class="kpi-title">Correlación de Pearson (<i>r</i>)</div>
+                <div class="kpi-value" id="h2-pearson">0.0000</div>
+                <div class="kpi-sub" id="h2-pearson-sub">Fuerza de relación (−1 a +1)</div>
+              </div>
+              <div class="kpi-card accent">
+                <div class="kpi-title">Confiabilidad del Modelo (R²)</div>
+                <div class="kpi-value" id="h2-r2-prev">0.00%</div>
+                <div class="kpi-sub">Porcentaje explicado por la variable X</div>
+              </div>
+            </div>
+            <div class="interp-box purple" id="interp-bivariado-h2" style="margin-top:0;">
+              Explicación clara de la relación entre ambas variables.
+            </div>
+          </div>
+
+          <!-- KPIs DEL MODELO Y DEL ERROR -->
+          <div class="kpi-grid">
+            <div class="kpi-card stat">
+              <div class="kpi-title">Punto de Partida (θ₀)</div>
+              <div class="kpi-value" id="h2-t0-opt">0</div>
+              <div class="kpi-sub">Valor base cuando <i>X</i> = 0</div>
+            </div>
+            <div class="kpi-card accent">
+              <div class="kpi-title">Variación por Unidad (θ₁)</div>
+              <div class="kpi-value" id="h2-t1-opt">0</div>
+              <div class="kpi-sub" id="h2-t1-sub">Cuánto cambia <i>Y</i> por cada unidad de <i>X</i></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-title">Ajuste Lineal (R²)</div>
+              <div class="kpi-value" id="h2-r2">0.00%</div>
+              <div class="kpi-sub" id="h2-r2-sub">Correlación Pearson r = 0.0000</div>
+            </div>
+            <div class="kpi-card danger">
+              <div class="kpi-title">Error Mínimo Óptimo (J<sub>mín</sub>)</div>
+              <div class="kpi-value" id="h2-emc-opt">0</div>
+              <div class="kpi-sub" id="h2-rmse-opt">Margen típico: 0</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-title">Error Actual (Simulador)</div>
+              <div class="kpi-value" id="h2-emc-cur">0</div>
+              <div class="kpi-sub" id="h2-rmse-cur">Margen actual: 0</div>
+            </div>
+          </div>
+
+          <!-- INCISO 2: DIAGRAMA DE DISPERSIÓN Y RECTA DE REGRESIÓN -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2 id="title-scatter-reg">2. Gráfico de Nube de Puntos y Línea de Tendencia</h2>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <label for="sel-scatter-color" style="font-size:0.75rem; font-weight:700; color:var(--muted);">Colorear puntos por:</label>
+                <select id="sel-scatter-color" onchange="renderHoja2(false)" style="padding:5px 9px; border-radius:7px; border:1px solid #CBD5E1; font-size:0.78rem; font-weight:700; color:var(--primary);">
+                  <option value="perfil">Perfil de Compra (Óptimo vs Estándar)</option>
+                  <option value="z">Zona (Urbano vs Rural)</option>
+                  <option value="s">Servicios Básicos (Sí vs No)</option>
+                  <option value="t">Topografía (Plano vs Irregular)</option>
+                </select>
+              </div>
+            </div>
+            <div class="inciso-guide-box teal">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Dibuja cada terreno como un punto en el plano (pasa el cursor sobre cualquier punto para ver su ficha) y traza la <b>línea roja óptima</b>. Saca visualmente la tendencia del mercado: los puntos que quedan <b>por debajo de la línea roja</b> son terrenos más baratos de lo esperado para su tamaño.
+            </div>
+            <div id="plot-scatter-reg" class="plotly-box"></div>
+            <div class="interp-box teal" id="interp-regresion">
+              Interpretación clara de la línea de tendencia.
+            </div>
+          </div>
+
+          <!-- INCISO 3: FUNCIÓN DE COSTO INTERACTIVA: MODIFICACIÓN DE θ₀ Y θ₁ -->
+          <div class="sim-dials-panel">
+            <div class="sim-dials-top">
+              <h3>3. Simulador Interactivo de Error: Mueve la línea manualmente (θ₀ y θ₁)</h3>
+              <button type="button" class="btn-reset-opt" onclick="resetDialsToOptimal()">
+                Volver a la Línea Óptima (Menor Error)
+              </button>
+            </div>
+            <div class="inciso-guide-box">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Te permite modificar manualmente la altura base (<b>θ₀</b>) y la inclinación (<b>θ₁</b>) de la línea amarilla en el gráfico anterior. Saca en tiempo real el <b>Error Cuadrático Medio (EMC)</b> en dos curvas 2D y una superficie 3D para demostrar que el punto rojo es el único que minimiza el error de predicción.
+            </div>
+
+            <div class="two-dials-grid">
+              <div class="theta-dial-card t0-card">
+                <div class="theta-dial-header">
+                  <label for="dial-theta0" id="lbl-name-t0">Parámetro θ₀ (Altura base)</label>
+                  <div class="theta-input-wrap">
+                    <input type="number" id="num-theta0" class="theta-num-input" step="any" oninput="onNumberInputTheta()" onchange="renderHoja2(false)" />
+                    <span class="theta-val-badge" id="lbl-dial-t0">0</span>
+                  </div>
+                </div>
+                <input type="range" id="dial-theta0" class="smooth-slider" oninput="onSliderTheta()" onchange="renderHoja2(false)" />
+                <div class="slider-bounds">
+                  <span id="min-bound-t0">Mín: 0</span>
+                  <span id="opt-bound-t0" style="color:#DC2626;">Óptimo: 0</span>
+                  <span id="max-bound-t0">Máx: 0</span>
+                </div>
+              </div>
+
+              <div class="theta-dial-card t1-card">
+                <div class="theta-dial-header">
+                  <label for="dial-theta1" id="lbl-name-t1">Parámetro θ₁ (Inclinación)</label>
+                  <div class="theta-input-wrap">
+                    <input type="number" id="num-theta1" class="theta-num-input" step="any" oninput="onNumberInputTheta()" onchange="renderHoja2(false)" />
+                    <span class="theta-val-badge" id="lbl-dial-t1">0</span>
+                  </div>
+                </div>
+                <input type="range" id="dial-theta1" class="smooth-slider" oninput="onSliderTheta()" onchange="renderHoja2(false)" />
+                <div class="slider-bounds">
+                  <span id="min-bound-t1">Mín: 0</span>
+                  <span id="opt-bound-t1" style="color:#DC2626;">Óptimo: 0</span>
+                  <span id="max-bound-t1">Máx: 0</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="min-global-banner">
+            <div>
+              <h3><span class="red-dot-indicator"></span> Punto de Menor Error vs. Tu Ajuste Manual (<span class="amber-dot-indicator"></span>)</h3>
+              <p style="font-size:0.81rem; color:#7F1D1D;">Cualquier movimiento fuera del punto rojo aumenta el error de predicción:</p>
+            </div>
+            <div class="min-coords-pills">
+              <div class="coord-pill">Óptimo: θ₀ = <span id="low-t0">0</span> · θ₁ = <span id="low-t1">0</span> · Error = <span id="low-mse">0</span></div>
+              <div class="coord-pill amber">Actual: θ₀ = <span id="cur-t0">0</span> · θ₁ = <span id="cur-t1">0</span> · Error = <span id="cur-mse">0</span></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-header">
+                <h2>Curva de Error según Inclinación (θ₁)</h2>
+                <span>El fondo de la curva es el mejor ajuste</span>
+              </div>
+              <div id="plot-mse-theta1" class="plotly-box-sm"></div>
+            </div>
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-header">
+                <h2>Curva de Error según Altura Base (θ₀)</h2>
+                <span>El fondo de la curva es el mejor ajuste</span>
+              </div>
+              <div id="plot-mse-theta0" class="plotly-box-sm"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Mapa 3D del Error <i>J</i>(θ₀, θ₁)</h2>
+              <span>Arrastra con el mouse para girar · Punto rojo: Menor error posible · Diamante amarillo: Tu posición</span>
+            </div>
+            <div id="plot-mse-3d" class="plotly-box-3d"></div>
+            <div class="interp-box amber" id="interp-emc">
+              Interpretación del error de predicción.
+            </div>
+          </div>
+
+          <!-- INCISO 4: ANÁLISIS DE RESIDUOS Y CAPACIDAD PREDICTIVA -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>4. Diferencia entre Precio Real y Precio Estimado (Residuos)</h2>
+              <span>Detecta oportunidades subvaloradas</span>
+            </div>
+            <div class="inciso-guide-box purple">
+              <strong>¿Cómo funciona y qué saca este inciso?</strong> Resta el precio estimado por la línea roja al precio real de cada vendedor (<i>Real − Estimado</i>). Saca dos gráficos: a la izquierda, los <b>puntos rojos bajo la línea cero</b> señalan los terrenos que se venden más baratos de lo normal (gangas); a la derecha, muestra qué tan agrupados están los errores.
+            </div>
+            <div class="grid-2" style="margin-bottom:0;">
+              <div class="dist-card">
+                <h3>Diferencia por Terreno (eᵢ = Real − Estimado)</h3>
+                <p>Los puntos rojos están por debajo del precio estimado (oportunidades)</p>
+                <div id="plot-residuos" class="plotly-box-sm"></div>
+              </div>
+              <div class="dist-card">
+                <h3>Distribución de las Diferencias</h3>
+                <p>Muestra qué tan cerca caen la mayoría de terrenos respecto a la línea</p>
+                <div id="plot-residuos-hist" class="plotly-box-sm"></div>
+              </div>
+            </div>
+            <div class="interp-box" id="interp-residuos">
+              Evaluación de diferencias.
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 3: CONCLUSIONES CONCRETAS, TABLA GENERAL Y MEJOR TERRENO      -->
+        <!-- ===================================================================== -->
+        <div id="view-h3" class="dash-view">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 id="title-conclusiones">Conclusiones Claras y Recomendación de Compra</h2>
+              <span>Resumen directo sin tecnicismos basado en tus filtros y variables seleccionadas</span>
+            </div>
+
+            <!-- 1. VEREDICTO DEL MEJOR TERRENO ("POR ESTO, POR ESTO Y POR ESTO") -->
+            <div class="winner-card-hero" id="winner-hero-box">
+              <div class="winner-badge">🏆 MEJOR TERRENO RECOMENDADO SEGÚN TUS FILTROS</div>
+              <div class="winner-grid">
+                <div class="winner-main-info">
+                  <h3 id="win-title">Cargando mejor opción...</h3>
+                  <p id="win-subtitle" style="color:#D1FAE5; font-size:0.9rem;">—</p>
+                  <div class="winner-price-row">
+                    <div class="winner-stat-pill">
+                      <span>Precio Total</span>
+                      <strong id="win-price">$0</strong>
+                    </div>
+                    <div class="winner-stat-pill">
+                      <span>Costo por m²</span>
+                      <strong id="win-vm2">$0.00/m²</strong>
+                    </div>
+                    <div class="winner-stat-pill">
+                      <span>Tamaño</span>
+                      <strong id="win-area">0 m²</strong>
+                    </div>
+                  </div>
+                </div>
+                <div class="winner-reasons-box">
+                  <h4>¿Por qué es el mejor terreno? (3 razones clave)</h4>
+                  <ul class="winner-reasons-list" id="win-reasons-list">
+                    <li>Calculando ventajas...</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. ANÁLISIS Y CONCLUSIÓN ENTRE LAS 2 VARIABLES ELEGIDAS (X vs Y) -->
+            <div class="bivar-plain-card">
+              <h3 id="bivar-plain-title">📊 Análisis y Conclusión entre tus 2 Variables: Metraje vs. Valor</h3>
+              <p id="bivar-plain-desc" style="font-size:0.88rem; color:#1E293B; line-height:1.55;">
+                Cargando relación entre las dos variables seleccionadas...
+              </p>
+              <div class="bivar-plain-grid">
+                <div class="bivar-mini-box">
+                  <span>¿Qué pasa cuando sube X?</span>
+                  <strong id="bp-effect">+0</strong>
+                  <p id="bp-effect-desc">Impacto directo por cada unidad adicional.</p>
+                </div>
+                <div class="bivar-mini-box">
+                  <span>¿Qué tan fuerte es la relación?</span>
+                  <strong id="bp-strength">Fuerte (r = 0.00)</strong>
+                  <p id="bp-strength-desc">Indica si ambas variables van de la mano.</p>
+                </div>
+                <div class="bivar-mini-box">
+                  <span>¿Qué tan confiable es el cálculo?</span>
+                  <strong id="bp-r2">0%</strong>
+                  <p id="bp-r2-desc">Porcentaje del precio explicado por la variable X.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. TABLA GENERAL CONSOLIDADA CON EXPLICACIÓN -->
+            <div class="general-table-card">
+              <h3>📋 Tabla General Comparativa del Mercado y Mejores Opciones de Compra</h3>
+              <div class="inciso-guide-box teal" style="margin-bottom:12px;">
+                <strong>¿Cómo leer esta Tabla General?</strong> Esta tabla resume en un solo cuadro todo el panorama de compra según tus filtros actuales:
+                <br>• <b>Bloque A (Comparativa por Categorías):</b> Muestra cuántos lotes hay de cada tipo (Perfil Óptimo, Urbano, Rural, Con/Sin Servicios, Plano/Irregular), cuál es su <b>precio típico real (Mediana)</b> y cuánto cuesta en promedio cada metro cuadrado.
+                <br>• <b>Bloque B (Top 3 Mejores Terrenos Únicos):</b> Ordena las 3 mejores oportunidades individuales (sin repetir lotes duplicados) priorizando aquellos que tienen <b>Perfil Óptimo</b> y el <b>menor costo por m²</b>.
+              </div>
+              <div class="table-wrap" style="max-height:none;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Concepto / Terreno Destacado</th>
+                      <th>Muestra / Tamaño</th>
+                      <th>Precio Típico o Total (USD)</th>
+                      <th>Costo por m² ($/m²)</th>
+                      <th>Condición / Ventaja Principal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-general-comparative"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 4. ANÁLISIS GENERAL DEL DASHBOARD 1 Y DASHBOARD 2 (DEBAJO DE LA TABLA) -->
+            <div class="dash-general-analysis-grid">
+              <div class="dash-analysis-card">
+                <h3>🗺️ Análisis General del Dashboard 1 (Exploración y Precios)</h3>
+                <p id="d1-general-summary">Cargando síntesis del Dashboard 1...</p>
+                <p id="d1-general-detail">Cargando detalles de dispersión y servicios...</p>
+              </div>
+              <div class="dash-analysis-card d2">
+                <h3>📈 Análisis General del Dashboard 2 (Tendencia y Oportunidades)</h3>
+                <p id="d2-general-summary">Cargando síntesis del Dashboard 2...</p>
+                <p id="d2-general-detail">Cargando detalles de regresión y residuos...</p>
+              </div>
+            </div>
+
+            <!-- 5. CONCLUSIÓN GENERAL EN LENGUAJE CLARO (MISMA RESPUESTA + ARGUMENTACIÓN AMPLIADA DEBAJO) -->
+            <div class="synthesis-box">
+              <h3>💡 Conclusión General para Cualquier Comprador</h3>
+              <p id="conc-final">Carga datos para generar la conclusión general.</p>
+              <p id="conc-final-extended" class="synthesis-extra-arg">Cargando argumentación detallada...</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /* ================= ESTADO GLOBAL ================= */
+    let DATA = [];
+    let PARROQUIAS_DETECTADAS = [];
+    let selectedParroquia = 'ALL';
+    let activeTab = 'h1';
+    let tableSort = { key: 'm', asc: true };
+    let dialRAF = null;
+
+    let map, markersLayer;
+    let chartGroupCompare, chartCVCompare, chartDensidad, chartHistograma, chartPoligono, chartOjivaH1;
+
+    const VAR_META = {
+      m:   { name: 'Metraje', short: 'Metraje (m²)', unit: 'm²', prefix: '', suffix: ' m²', decimals: 0 },
+      v:   { name: 'Valor Económico', short: 'Valor Económico (USD)', unit: 'USD', prefix: '$', suffix: '', decimals: 0 },
+      vm2: { name: 'Valor por m²', short: 'Valor por m² ($/m²)', unit: 'USD/m²', prefix: '$', suffix: '/m²', decimals: 2 }
+    };
+
+    let simState = {
+      xArr: [],
+      yArr: [],
+      filtered: [],
+      varX: 'm',
+      varY: 'v',
+      optTheta0: 0,
+      optTheta1: 0,
+      emcMinOpt: 0,
+      rmseOpt: 0,
+      r: 0,
+      r2: 0,
+      cov: 0,
+      spanT0: 10000,
+      spanT1: 50,
+      initialized3D: false
+    };
+
+    const COORDS_PARROQUIAS = {
+      "San Joaquín": [-2.8954, -79.0498],
+      "Tarqui": [-2.9985, -79.0432],
+      "Ricaurte": [-2.8598, -78.9631],
+      "El Valle": [-2.9368, -78.9675],
+      "Santa Isabel": [-3.2735, -79.3156],
+      "El Batán": [-2.9022, -79.0225],
+      "Turi": [-2.9265, -79.0052],
+      "Baños": [-2.9225, -79.0645],
+      "Sayausí": [-2.8780, -79.0725],
+      "Sinincay": [-2.8450, -79.0280],
+      "Chiquintad": [-2.8120, -79.0080],
+      "Sidcay": [-2.8380, -78.9420],
+      "Llacao": [-2.8420, -78.9050],
+      "Paccha": [-2.8950, -78.9280],
+      "Nulti": [-2.8750, -78.8980],
+      "Cumbe": [-3.0850, -79.0120],
+      "Victoria del Portete": [-3.0650, -79.0680],
+      "Yanuncay": [-2.9120, -79.0260],
+      "Sucre": [-2.9035, -79.0110],
+      "Totoracocha": [-2.8960, -78.9860],
+      "Monay": [-2.9080, -78.9820]
+    };
+
+    /* ================= INTERACTIVIDAD DE LA INTRODUCCIÓN ================= */
+    const pgState = { serv: true, alcant: true, plano: true };
+
+    function togglePgOption(key) {
+      pgState[key] = !pgState[key];
+      const btn = document.getElementById('pg-btn-' + key);
+      btn.classList.toggle('active', pgState[key]);
+      updateIntroPlayground();
+    }
+
+    function updateIntroPlayground() {
+      const area = parseInt(document.getElementById('pg-area-slider').value, 10);
+      document.getElementById('pg-area-lbl').textContent = `${area.toLocaleString('en-US')} m²`;
+
+      let baseVm2 = 65;
+      if (pgState.serv) baseVm2 += 45;
+      if (pgState.alcant) baseVm2 += 55;
+      if (pgState.plano) baseVm2 += 30;
+
+      if (area > 1000) {
+        const factorEscala = Math.max(0.45, 1 - ((area - 1000) / 5500));
+        baseVm2 = baseVm2 * factorEscala;
+      }
+
+      const totalVal = Math.round(area * baseVm2);
+      const isOptimo = pgState.serv && pgState.alcant && pgState.plano;
+
+      document.getElementById('pg-price-out').textContent = `$${totalVal.toLocaleString('en-US')}`;
+      document.getElementById('pg-unit-out').textContent = `Equivale a $${baseVm2.toFixed(2)} por cada m² · ${isOptimo ? '★ Perfil Óptimo' : 'Terreno Estándar / Rural'}`;
+
+      let msg = '';
+      if (isOptimo && area <= 800) {
+        msg = 'Al ser <b>plano y tener agua, luz y alcantarillado</b>, este lote está listo para construir hoy mismo. Su valor por m² es más alto porque no tendrás que gastar miles de dólares en obras básicas.';
+      } else if (!pgState.serv && !pgState.alcant) {
+        msg = 'Sin servicios ni alcantarillado el metro cuadrado es <b>mucho más barato</b>, ideal para inversión a largo plazo o cultivo, pero requerirá inversión extra si deseas construir vivienda.';
+      } else if (area >= 2000) {
+        msg = 'Al ser un terreno extenso (tipo quinta o finca), el precio total sube por la cantidad de metros, pero <b>el costo por cada m² baja</b> por economía de escala.';
+      } else {
+        msg = 'Tiene un equilibrio intermedio: cuenta con parte de la infraestructura, lo que lo hace atractivo si buscas negociar un mejor precio frente a lotes totalmente urbanizados.';
+      }
+      document.getElementById('pg-explain-out').innerHTML = msg;
+    }
+
+    const GLOSSARY_DATA = [
+      {
+        title: 'Promedio (Media) vs. Mediana: ¿Cuál es el precio "normal"?',
+        desc: 'Imagina que en una parroquia hay 4 terrenos de $60,000 y una hacienda gigante de $500,000. El <b>Promedio</b> sube a $148,000 y te engaña haciéndote creer que todo es carísimo. En cambio, la <b>Mediana</b> ordena los terrenos de menor a mayor y toma el del justo medio ($60,000).',
+        ex: '<strong>Regla práctica en esta web:</strong> Cuando veas que la Media y la Mediana son muy distintas, fíjate siempre en la <b>Mediana</b> para saber cuánto cuesta realmente un lote típico en esa parroquia.'
+      },
+      {
+        title: 'Dispersión y Diagrama de Caja (Boxplot): ¿Los precios son parejos o variados?',
+        desc: 'El <b>Boxplot</b> (caja verde) encierra al 50% de los terrenos normales de una zona. Si la caja es estrecha, todos los vendedores piden precios parecidos. Si ves puntos rojos fuera de los bigotes, son <b>valores atípicos</b> (fincas gigantes o lotes de lujo en el centro).',
+        ex: '<strong>Regla práctica en esta web:</strong> El <b>CV% (Coeficiente de Variación)</b> te dice en porcentaje qué tan variados son los precios. Si pasa del 50%, significa que en esa zona hay terrenos muy distintos entre sí.'
+      },
+      {
+        title: 'Línea de Tendencia (Regresión Lineal): ¿Cuánto suma cada metro extra?',
+        desc: 'La <b>recta roja de regresión</b> cruza por el medio de todos los terrenos para darte una regla rápida: <em>"Por cada metro cuadrado adicional, el precio sube tanto"</em>. El porcentaje <b>R²</b> te dice qué tan confiable es esa regla (mientras más cerca de 100%, más exacta es).',
+        ex: '<strong>Regla práctica en esta web:</strong> En la Pestaña 2 puedes mover tú mismo los controles (θ₀ y θ₁) para comprobar cómo cualquier otra línea comete más error que la línea óptima roja.'
+      },
+      {
+        title: 'Residuos (eᵢ): ¿Cómo detectar una ganga o un precio inflado?',
+        desc: 'El <b>Residuo</b> es simplemente la resta entre lo que pide el dueño y lo que debería valer el terreno según la línea de tendencia. Si el punto está <b>debajo de la línea (residuo negativo)</b>, el vendedor pide menos de lo normal.',
+        ex: '<strong>Regla práctica en esta web:</strong> Un terreno con residuo negativo que además tenga servicios básicos es una <b>oportunidad de compra subvalorada</b>.'
+      },
+      {
+        title: 'Perfil Óptimo de Compra: El filtro inteligente',
+        desc: 'Un terreno barato puede salir carísimo si es inclinado (requiere muros de contención) o no tiene alcantarillado ni agua potable. Por eso creamos la etiqueta <b>Perfil Óptimo</b>: lotes planos, con alcantarillado y servicios básicos listos.',
+        ex: '<strong>Regla práctica en esta web:</strong> En la tabla de la Pestaña 1, las filas pintadas de <b>verde claro con estrella (★)</b> cumplen todas estas condiciones.'
+      }
+    ];
+
+    function selectGlossaryTab(idx, btnEl) {
+      document.querySelectorAll('.g-tab').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      const item = GLOSSARY_DATA[idx];
+      document.getElementById('glossary-display').innerHTML = `
+        <h4>${item.title}</h4>
+        <p>${item.desc}</p>
+        <div class="glossary-example">${item.ex}</div>
+      `;
+    }
+
+    const STEPS_DETAILS = [
+      '<strong>Paso 1 — Cargar los Datos:</strong> Al entrar verás dos opciones: subir tu propio archivo de Excel (<code>.xlsx</code> o <code>.csv</code>) con tu lista de terrenos, o presionar el botón verde <b>"Cargar Datos de Ejemplo"</b> para explorar al instante terrenos reales de parroquias de Cuenca y Azuay.',
+      '<strong>Paso 2 — Elegir Parroquia y Filtros:</strong> Arriba verás botones con cada parroquia y un mapa interactivo. Al hacer clic en una parroquia, toda la página (tablas, gráficas, relación entre variables y mejor terreno) se recalcula al instante solo para ese sector.',
+      '<strong>Paso 3 — Revisar Precios y Tabla (Pestaña 1):</strong> Aquí ves cuál es el lote más barato por m², cuánto encarece tener servicios básicos y la tabla completa donde puedes ordenar por precio o tamaño.',
+      '<strong>Paso 4 — Comparar 2 Variables (Pestaña 2):</strong> Aquí ves cómo sube o baja una variable respecto a la otra. Además tienes dos controles deslizantes para mover la línea manualmente y ver cómo cambia el error.',
+      '<strong>Paso 5 — Ver el Mejor Terreno (Pestaña 3):</strong> Esta pestaña reúne todo en una tabla general fácil de leer, resume ambos dashboards y te dice cuál es el mejor terreno ganador y las 3 razones exactas de por qué conviene comprarlo.'
+    ];
+
+    function selectStepTab(idx, btnEl) {
+      document.querySelectorAll('.step-btn-card').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      document.getElementById('step-detail-display').innerHTML = STEPS_DETAILS[idx];
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.className = isError ? 'toast-msg error' : 'toast-msg';
+      el.style.display = 'block';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
+
+    function formatVar(val, varKey, customDecimals = null) {
+      const meta = VAR_META[varKey] || VAR_META.v;
+      const dec = customDecimals !== null ? customDecimals : meta.decimals;
+      const numStr = Number(val).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      return `${meta.prefix}${numStr}${meta.suffix}`;
+    }
+
+    function formatScientific(val) {
+      if (Math.abs(val) >= 1e6 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) {
+        return val.toExponential(3);
+      }
+      return Number(val).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    function formatShort(num) {
+      if (Math.abs(num) >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+      if (Math.abs(num) >= 1000) return (num / 1000).toFixed(1) + 'k';
+      return Number(num).toFixed(1);
+    }
+
+    /* ================= NAVEGACIÓN ENTRE HOJAS ================= */
+    function hideAllViews() {
+      document.getElementById('vista-portada').classList.add('hidden');
+      document.getElementById('vista-intro').classList.add('hidden');
+      document.getElementById('vista-analisis').classList.add('hidden');
+    }
+
+    function mostrarPortada() {
+      hideAllViews();
+      document.getElementById('vista-portada').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function mostrarIntro() {
+      hideAllViews();
+      document.getElementById('vista-intro').classList.remove('hidden');
+      updateIntroPlayground();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function mostrarAnalisis() {
+      hideAllViews();
+      document.getElementById('vista-analisis').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (DATA.length > 0) {
+        if (activeTab === 'h1') {
+          if (map) setTimeout(() => { map.invalidateSize(); }, 150);
+          renderHoja1();
+        } else if (activeTab === 'h2') {
+          renderHoja2(true);
+        } else {
+          renderHoja3();
+        }
+      }
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      ['h1', 'h2', 'h3'].forEach(t => {
+        document.getElementById('btn-tab-' + t).classList.toggle('active', t === tabId);
+        document.getElementById('view-' + t).classList.toggle('active', t === tabId);
+      });
+
+      if (DATA.length === 0) return;
+
+      if (tabId === 'h1') {
+        if (map) setTimeout(() => { map.invalidateSize(); }, 100);
+        renderHoja1();
+      } else if (tabId === 'h2') {
+        renderHoja2(true);
+      } else {
+        renderHoja3();
+      }
+    }
+
+    /* ================= DATOS DE EJEMPLO (CUENCA Y AZUAY) ================= */
+    function loadSampleData() {
+      const sample = [
+        { id: 1,  p: "San Joaquín", z: "Urbano", m: 320,  v: 68000,  vm2: 212.50, t: "Plano",     a: "Si", s: "Si", n: "Inmob. Azuay",   u: "" },
+        { id: 2,  p: "San Joaquín", z: "Urbano", m: 480,  v: 96000,  vm2: 200.00, t: "Plano",     a: "Si", s: "Si", n: "Carlos Méndez",  u: "" },
+        { id: 3,  p: "San Joaquín", z: "Rural",  m: 1200, v: 144000, vm2: 120.00, t: "Irregular", a: "No", s: "Si", n: "Finca Sur",      u: "" },
+        { id: 4,  p: "San Joaquín", z: "Urbano", m: 650,  v: 136500, vm2: 210.00, t: "Plano",     a: "Si", s: "Si", n: "Bienes Cuenca",  u: "" },
+        { id: 5,  p: "San Joaquín", z: "Rural",  m: 2500, v: 235000, vm2: 94.00,  t: "Plano",     a: "No", s: "Si", n: "Loteo Jardín",   u: "" },
+        { id: 6,  p: "Ricaurte",    z: "Urbano", m: 280,  v: 54600,  vm2: 195.00, t: "Plano",     a: "Si", s: "Si", n: "Andes Realty",   u: "" },
+        { id: 7,  p: "Ricaurte",    z: "Urbano", m: 520,  v: 93600,  vm2: 180.00, t: "Plano",     a: "Si", s: "Si", n: "María Torres",   u: "" },
+        { id: 8,  p: "Ricaurte",    z: "Rural",  m: 1500, v: 135000, vm2: 90.00,  t: "Irregular", a: "No", s: "No", n: "Terrenos Norte", u: "" },
+        { id: 9,  p: "Ricaurte",    z: "Urbano", m: 410,  v: 75850,  vm2: 185.00, t: "Plano",     a: "Si", s: "Si", n: "Vivienda Ya",    u: "" },
+        { id: 10, p: "Ricaurte",    z: "Rural",  m: 3000, v: 240000, vm2: 80.00,  t: "Irregular", a: "No", s: "Si", n: "Quinta Ricaurte",u: "" },
+        { id: 11, p: "El Valle",    z: "Urbano", m: 350,  v: 52500,  vm2: 150.00, t: "Plano",     a: "Si", s: "Si", n: "Valle Hogar",    u: "" },
+        { id: 12, p: "El Valle",    z: "Rural",  m: 950,  v: 76000,  vm2: 80.00,  t: "Irregular", a: "No", s: "Si", n: "Juan Pinos",     u: "" },
+        { id: 13, p: "El Valle",    z: "Rural",  m: 1800, v: 117000, vm2: 65.00,  t: "Irregular", a: "No", s: "No", n: "Mirador Valle",  u: "" },
+        { id: 14, p: "El Valle",    z: "Urbano", m: 600,  v: 84000,  vm2: 140.00, t: "Plano",     a: "Si", s: "Si", n: "Constructora C.",u: "" },
+        { id: 15, p: "Tarqui",      z: "Rural",  m: 2200, v: 99000,  vm2: 45.00,  t: "Plano",     a: "No", s: "Si", n: "Hacienda Tarqui",u: "" },
+        { id: 16, p: "Tarqui",      z: "Rural",  m: 4500, v: 171000, vm2: 38.00,  t: "Plano",     a: "No", s: "No", n: "Agro Azuay",     u: "" },
+        { id: 17, p: "Tarqui",      z: "Urbano", m: 500,  v: 47500,  vm2: 95.00,  t: "Plano",     a: "Si", s: "Si", n: "Centro Tarqui",  u: "" },
+        { id: 18, p: "Tarqui",      z: "Rural",  m: 3400, v: 136000, vm2: 40.00,  t: "Irregular", a: "No", s: "No", n: "Lote Panam.",    u: "" },
+        { id: 19, p: "Baños",       z: "Urbano", m: 380,  v: 72200,  vm2: 190.00, t: "Plano",     a: "Si", s: "Si", n: "Termas Realty",  u: "" },
+        { id: 20, p: "Baños",       z: "Rural",  m: 1100, v: 115500, vm2: 105.00, t: "Irregular", a: "No", s: "Si", n: "Quinta Baños",   u: "" },
+        { id: 21, p: "Baños",       z: "Urbano", m: 540,  v: 97200,  vm2: 180.00, t: "Plano",     a: "Si", s: "Si", n: "Luis Cordero",   u: "" },
+        { id: 22, p: "Turi",        z: "Urbano", m: 420,  v: 88200,  vm2: 210.00, t: "Plano",     a: "Si", s: "Si", n: "Mirador Turi",   u: "" },
+        { id: 23, p: "Turi",        z: "Rural",  m: 1600, v: 176000, vm2: 110.00, t: "Irregular", a: "No", s: "Si", n: "Colina Sur",     u: "" },
+        { id: 24, p: "Sayausí",     z: "Urbano", m: 460,  v: 78200,  vm2: 170.00, t: "Plano",     a: "Si", s: "Si", n: "Cajas Gate",     u: "" },
+        { id: 25, p: "Sayausí",     z: "Rural",  m: 2800, v: 196000, vm2: 70.00,  t: "Irregular", a: "No", s: "No", n: "Bosque Oeste",   u: "" },
+        { id: 26, p: "Santa Isabel",z: "Rural",  m: 3800, v: 114000, vm2: 30.00,  t: "Plano",     a: "No", s: "Si", n: "Valle Yunguilla",u: "" },
+        { id: 27, p: "Santa Isabel",z: "Urbano", m: 400,  v: 36000,  vm2: 90.00,  t: "Plano",     a: "Si", s: "Si", n: "Sol Yunguilla",  u: "" },
+        { id: 28, p: "Sinincay",    z: "Rural",  m: 1350, v: 87750,  vm2: 65.00,  t: "Irregular", a: "No", s: "No", n: "Lote Sinincay",  u: "" },
+        { id: 29, p: "Sinincay",    z: "Urbano", m: 360,  v: 46800,  vm2: 130.00, t: "Plano",     a: "Si", s: "Si", n: "Urb. Norte",     u: "" },
+        { id: 30, p: "El Batán",    z: "Urbano", m: 310,  v: 89900,  vm2: 290.00, t: "Plano",     a: "Si", s: "Si", n: "Centro Cuenca",  u: "" }
+      ];
+      initializeDataset(sample, 'Datos_Ejemplo_Cuenca_Azuay.xlsx');
+      showToast('Datos de ejemplo de Cuenca y Azuay cargados correctamente (30 terrenos).');
+    }
+
+    /* ================= LECTURA DE ARCHIVO EXCEL ================= */
+    document.querySelectorAll('.drop-zone-target').forEach(zone => {
+      zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => { zone.classList.remove('dragover'); });
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          processExcelFile(e.dataTransfer.files[0]);
+        }
+      });
+    });
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) processExcelFile(file);
+      event.target.value = '';
+    }
+
+    function normalizeText(str) {
+      return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
+
+    function canonicalParroquia(rawName) {
+      const clean = normalizeText(rawName);
+      if (!clean) return 'Sin Parroquia';
+      const mapping = {
+        'san joaquin': 'San Joaquín', 'tarqui': 'Tarqui', 'ricaurte': 'Ricaurte',
+        'el valle': 'El Valle', 'valle': 'El Valle', 'santa isabel': 'Santa Isabel',
+        'el batan': 'El Batán', 'batan': 'El Batán', 'turi': 'Turi',
+        'banos': 'Baños', 'sayausi': 'Sayausí', 'sinincay': 'Sinincay',
+        'chiquintad': 'Chiquintad', 'sidcay': 'Sidcay', 'llacao': 'Llacao',
+        'paccha': 'Paccha', 'nulti': 'Nulti', 'cumbe': 'Cumbe',
+        'yanuncay': 'Yanuncay', 'sucre': 'Sucre', 'totoracocha': 'Totoracocha', 'monay': 'Monay'
+      };
+      if (mapping[clean]) return mapping[clean];
+      return String(rawName).trim().replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.slice(1).toLowerCase());
+    }
+
+    function parseNum(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      if (!val) return 0;
+      const cleaned = String(val).replace(/[^0-9.-]/g, '');
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function normalizeSiNo(val) {
+      const c = normalizeText(val);
+      if (c === 'si' || c === 'yes' || c === '1' || c === 'true' || c === 'x') return 'Si';
+      if (c === 'no' || c === '0' || c === 'false') return 'No';
+      return val ? String(val).trim() : 'No';
+    }
+
+    function normalizeZona(val) {
+      const c = normalizeText(val);
+      if (c.includes('urb')) return 'Urbano';
+      if (c.includes('rur')) return 'Rural';
+      return val ? String(val).trim() : 'Rural';
+    }
+
+    function normalizeTopo(val) {
+      const c = normalizeText(val);
+      if (c.includes('plan')) return 'Plano';
+      if (c.includes('irreg') || c.includes('pend') || c.includes('inclin')) return 'Irregular';
+      return val ? String(val).trim() : 'Plano';
+    }
+
+    function findColValue(row, possibleKeys) {
+      const rowKeys = Object.keys(row);
+      for (const pk of possibleKeys) {
+        const foundKey = rowKeys.find(rk => normalizeText(rk) === pk || normalizeText(rk).includes(pk));
+        if (foundKey !== undefined && row[foundKey] !== undefined && row[foundKey] !== '') {
+          return row[foundKey];
+        }
+      }
+      return null;
+    }
+
+    function processExcelFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          let allRows = [];
+          workbook.SheetNames.forEach(sheetName => {
+            const sheet = workbook.Sheets[sheetName];
+            const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+            jsonRows.forEach(r => { r._sheetName = sheetName; allRows.push(r); });
+          });
+
+          const parsedRecords = [];
+          let autoId = 1;
+          allRows.forEach(row => {
+            const m = parseNum(findColValue(row, ['metraje', 'area', 'superficie', 'm2', 'metros']));
+            const v = parseNum(findColValue(row, ['valor', 'precio', 'costo total', 'monto']));
+            if (m <= 0 || v <= 0) return;
+
+            let rawP = findColValue(row, ['parroquia', 'sector', 'ubicacion', 'lugar']);
+            if (!rawP && row._sheetName && normalizeText(row._sheetName) !== 'hoja1' && normalizeText(row._sheetName) !== 'sheet1') {
+              rawP = row._sheetName;
+            }
+            const p = canonicalParroquia(rawP);
+            let vm2 = parseNum(findColValue(row, ['vm2', 'valor m2', 'costo m2', 'precio m2', '$/m2', 'valor/m2', 'costo/m2', 'unitario', 'valor por m2']));
+            if (vm2 <= 0) vm2 = v / m;
+
+            const rawId = findColValue(row, ['id', 'no', 'n°', 'numero', 'item']);
+            const id = parseNum(rawId) > 0 ? parseNum(rawId) : autoId;
+            autoId++;
+
+            const z = normalizeZona(findColValue(row, ['zona', 'tipo zona', 'area urbana', 'rural']));
+            const a = normalizeSiNo(findColValue(row, ['alcantarillado', 'alcant']));
+            const s = normalizeSiNo(findColValue(row, ['servicios', 'servicios basicos', 'serv']));
+            const t = normalizeTopo(findColValue(row, ['topografia', 'topo', 'terreno', 'relieve', 'plano']));
+            const n = String(findColValue(row, ['nombre', 'registrante', 'contacto', 'vendedor', 'propietario']) || '—').trim();
+            const u = String(findColValue(row, ['enlace', 'url', 'link', 'anuncio', 'fuente']) || '').trim();
+
+            parsedRecords.push({ id, m, v, vm2, z, a, s, t, p, n, u });
+          });
+
+          if (parsedRecords.length === 0) {
+            showToast('No se encontraron registros válidos con Metraje y Valor mayores a cero.', true);
+            return;
+          }
+
+          initializeDataset(parsedRecords, file.name);
+          showToast(`Archivo "${file.name}" cargado con éxito (${parsedRecords.length} registros).`);
+        } catch (err) {
+          console.error(err);
+          showToast('Error al procesar el archivo. Verifica que sea un formato .xlsx, .xls o .csv válido.', true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function initializeDataset(records, fileName) {
+      DATA = records;
+      selectedParroquia = 'ALL';
+
+      const countsMap = {};
+      DATA.forEach(d => { countsMap[d.p] = (countsMap[d.p] || 0) + 1; });
+
+      PARROQUIAS_DETECTADAS = Object.keys(countsMap)
+        .map((nombre, idx) => ({
+          nombre,
+          total: countsMap[nombre],
+          coords: COORDS_PARROQUIAS[nombre] || [-2.90 + (idx * 0.015), -79.01 + (idx * 0.015)]
+        }))
+        .sort((a, b) => b.total - a.total);
+
+      document.querySelectorAll('.loaded-filename-lbl').forEach(el => el.textContent = fileName);
+      document.querySelectorAll('.loaded-total-rows-lbl').forEach(el => el.textContent = DATA.length);
+      document.querySelectorAll('.loaded-parroquias-count-lbl').forEach(el => el.textContent = PARROQUIAS_DETECTADAS.length);
+      document.getElementById('header-subtitle').textContent = `Fuente activa: ${fileName} · ${DATA.length} terrenos en ${PARROQUIAS_DETECTADAS.length} parroquias`;
+      document.getElementById('badge-h1').textContent = `${DATA.length} lotes`;
+      document.getElementById('badge-h2').textContent = 'Gráficas';
+      document.getElementById('badge-h3').textContent = 'Veredicto';
+
+      document.getElementById('upload-screen').style.display = 'none';
+      document.getElementById('main-workspace').style.display = 'block';
+
+      initParroquiaSelectors();
+      if (!map) initMap();
+      setTimeout(() => { if (map) map.invalidateSize(); }, 150);
+      updateAllViews();
+    }
+
+    function initParroquiaSelectors() {
+      const pills = document.getElementById('parroquia-pills');
+      const sel = document.getElementById('f-parroquia');
+
+      pills.innerHTML = `<button type="button" class="pill active" data-parr="ALL" onclick="selectParroquiaGlobal('ALL')">Todas las parroquias (${DATA.length})</button>`;
+      sel.innerHTML = `<option value="ALL">Todas las parroquias (${DATA.length})</option>`;
+
+      PARROQUIAS_DETECTADAS.forEach(item => {
+        pills.innerHTML += `<button type="button" class="pill" data-parr="${item.nombre}" onclick="selectParroquiaGlobal('${item.nombre}')">${item.nombre} (${item.total})</button>`;
+        const opt = document.createElement('option');
+        opt.value = item.nombre;
+        opt.textContent = `${item.nombre} (${item.total} lotes)`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function selectParroquiaGlobal(parr) {
+      selectedParroquia = parr;
+      document.querySelectorAll('#parroquia-pills .pill').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-parr') === parr);
+      });
+      document.getElementById('f-parroquia').value = parr;
+
+      if (parr !== 'ALL' && map) {
+        const found = PARROQUIAS_DETECTADAS.find(p => p.nombre === parr);
+        if (found) map.setView(found.coords, 12);
+      } else if (map) {
+        map.setView([-2.96, -79.05], 10);
+      }
+      updateAllViews();
+    }
+
+    function onVariableAxisChange() {
+      const vx = document.getElementById('sel-var-x').value;
+      const vy = document.getElementById('sel-var-y').value;
+      if (vx === vy) {
+        showToast('Aviso: Has elegido la misma variable en X e Y. Prueba elegir dos distintas para compararlas.');
+      }
+      updateAllViews();
+    }
+
+    function resetFilters() {
+      document.getElementById('sel-var-x').value = 'm';
+      document.getElementById('sel-var-y').value = 'v';
+      document.getElementById('f-zona').value = 'ALL';
+      document.getElementById('f-topo').value = 'ALL';
+      document.getElementById('f-alcant').value = 'ALL';
+      document.getElementById('f-serv').value = 'ALL';
+      document.getElementById('f-decision').value = 'ALL';
+      const quickSearch = document.getElementById('table-quick-search');
+      if (quickSearch) quickSearch.value = '';
+      const chkOut = document.getElementById('chk-h1-no-outliers');
+      if (chkOut) chkOut.checked = false;
+      const sldPk = document.getElementById('slider-h1-pk');
+      if (sldPk) sldPk.value = 90;
+      selectParroquiaGlobal('ALL');
+    }
+
+    function getFilteredData() {
+      const fZona = document.getElementById('f-zona').value;
+      const fTopo = document.getElementById('f-topo').value;
+      const fAlcant = document.getElementById('f-alcant').value;
+      const fServ = document.getElementById('f-serv').value;
+      const fDec = document.getElementById('f-decision').value;
+
+      let base = DATA.filter(d => {
+        if (selectedParroquia !== 'ALL' && d.p !== selectedParroquia) return false;
+        if (fZona !== 'ALL' && d.z !== fZona) return false;
+        if (fTopo !== 'ALL' && d.t !== fTopo) return false;
+        if (fAlcant !== 'ALL' && d.a !== fAlcant) return false;
+        if (fServ !== 'ALL' && d.s !== fServ) return false;
+        return true;
+      });
+
+      if (fDec === 'OPTIMO') {
+        base = base.filter(d => d.t === 'Plano' && d.a === 'Si' && d.s === 'Si');
+      } else if (fDec === 'ECONOMICO_M2' && base.length > 0) {
+        const sortedVm2 = base.map(d => d.vm2).sort((a, b) => a - b);
+        const medVm2 = sortedVm2[Math.floor(sortedVm2.length / 2)];
+        base = base.filter(d => d.vm2 <= medVm2);
+      }
+
+      return base;
+    }
+
+    /* ================= CÁLCULOS ESTADÍSTICOS ================= */
+    function calcStats(arr, varKey) {
+      const n = arr.length;
+      if (!n) {
+        return {
+          n: 0, mean: 0, median: 0, modeStr: 'N/A',
+          range: 0, variance: 0, std: 0, cv: 0,
+          min: 0, max: 0, q1: 0, q3: 0, iqr: 0, whiskerLow: 0, whiskerHigh: 0, outliers: []
+        };
+      }
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mean = sorted.reduce((acc, v) => acc + v, 0) / n;
+
+      const quantile = (q) => {
+        const pos = (n - 1) * q;
+        const base = Math.floor(pos);
+        const rest = pos - base;
+        return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+      };
+
+      const median = quantile(0.5);
+      const q1 = quantile(0.25);
+      const q3 = quantile(0.75);
+      const iqr = q3 - q1;
+      const min = sorted[0];
+      const max = sorted[n - 1];
+      const range = max - min;
+
+      const variance = n > 1 ? sorted.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (n - 1) : 0;
+      const std = Math.sqrt(variance);
+      const cv = mean !== 0 ? (std / mean) * 100 : 0;
+
+      const freqMap = {};
+      let maxFreq = 0;
+      sorted.forEach(v => {
+        const key = Math.round(v * 100) / 100;
+        freqMap[key] = (freqMap[key] || 0) + 1;
+        if (freqMap[key] > maxFreq) maxFreq = freqMap[key];
+      });
+
+      let modeStr = '';
+      if (maxFreq > 1) {
+        const modes = Object.keys(freqMap).filter(k => freqMap[k] === maxFreq).map(Number);
+        modeStr = modes.length <= 2
+          ? `${modes.map(v => formatVar(v, varKey)).join(', ')} (f=${maxFreq})`
+          : `${formatVar(modes[0], varKey)} (+${modes.length - 1} más)`;
+      } else {
+        const bins = buildHistogramBins(sorted);
+        let bestIdx = 0;
+        bins.counts.forEach((c, idx) => { if (c > bins.counts[bestIdx]) bestIdx = idx; });
+        modeStr = `Rango [${bins.labels[bestIdx]}]`;
+      }
+
+      const lowerFence = q1 - 1.5 * iqr;
+      const upperFence = q3 + 1.5 * iqr;
+      const inliers = sorted.filter(v => v >= lowerFence && v <= upperFence);
+      const outliers = sorted.filter(v => v < lowerFence || v > upperFence);
+      const whiskerLow = inliers.length ? inliers[0] : min;
+      const whiskerHigh = inliers.length ? inliers[inliers.length - 1] : max;
+
+      return {
+        n, mean, median, modeStr,
+        range, variance, std, cv,
+        min, max, q1, q3, iqr, whiskerLow, whiskerHigh, outliers
+      };
+    }
+
+    function calcShapeAndPosition(arr, stats) {
+      const n = arr.length;
+      const pk = parseInt(document.getElementById('slider-h1-pk')?.value || '90', 10);
+      if (n < 3 || stats.std === 0) {
+        return { g1: 0, g2: 0, pkVal: stats.median || 0, pk };
+      }
+
+      let m3 = 0, m4 = 0;
+      for (let i = 0; i < n; i++) {
+        const z = (arr[i] - stats.mean) / stats.std;
+        m3 += Math.pow(z, 3);
+        m4 += Math.pow(z, 4);
+      }
+      const g1 = m3 / n;
+      const g2 = (m4 / n) - 3;
+
+      const sorted = [...arr].sort((a, b) => a - b);
+      const pos = (n - 1) * (pk / 100);
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      const pkVal = sorted[base + 1] !== undefined
+        ? sorted[base] + rest * (sorted[base + 1] - sorted[base])
+        : sorted[base];
+
+      return { g1, g2, pkVal, pk };
+    }
+
+    function calcBivariate(xArr, yArr) {
+      const n = xArr.length;
+      if (n < 2) return { cov: 0, r: 0, r2: 0, slope: 0, intercept: 0, emc: 0, rmse: 0 };
+      const meanX = xArr.reduce((a, b) => a + b, 0) / n;
+      const meanY = yArr.reduce((a, b) => a + b, 0) / n;
+
+      let sumXY = 0, sumX2 = 0, sumY2 = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xArr[i] - meanX;
+        const dy = yArr[i] - meanY;
+        sumXY += dx * dy;
+        sumX2 += dx * dx;
+        sumY2 += dy * dy;
+      }
+
+      const cov = sumXY / (n - 1);
+      const denom = Math.sqrt(sumX2 * sumY2);
+      const r = denom === 0 ? 0 : sumXY / denom;
+      const r2 = r * r;
+      const slope = sumX2 === 0 ? 0 : sumXY / sumX2;
+      const intercept = meanY - slope * meanX;
+      const emc = computeEMC(intercept, slope, xArr, yArr);
+      const rmse = Math.sqrt(2 * emc);
+
+      return { cov, r, r2, slope, intercept, emc, rmse };
+    }
+
+    function computeEMC(theta0, theta1, xArr, yArr) {
+      const m = xArr.length;
+      if (m === 0) return 0;
+      let sumSq = 0;
+      for (let i = 0; i < m; i++) {
+        const diff = (theta0 + theta1 * xArr[i]) - yArr[i];
+        sumSq += diff * diff;
+      }
+      return sumSq / (2 * m);
+    }
+
+    function buildHistogramBins(arr) {
+      if (!arr.length) return { labels: [], midpoints: [], counts: [] };
+      const min = Math.min(...arr);
+      const max = Math.max(...arr);
+      if (min === max) return { labels: [formatShort(min)], midpoints: [formatShort(min)], counts: [arr.length] };
+
+      const k = Math.max(4, Math.min(10, Math.ceil(1 + 3.322 * Math.log10(arr.length))));
+      const width = (max - min) / k;
+      const counts = new Array(k).fill(0);
+      const labels = [];
+      const midpoints = [];
+
+      for (let i = 0; i < k; i++) {
+        const start = min + i * width;
+        const end = start + width;
+        labels.push(`${formatShort(start)} - ${formatShort(end)}`);
+        midpoints.push(formatShort((start + end) / 2));
+      }
+
+      arr.forEach(val => {
+        let idx = Math.floor((val - min) / width);
+        if (idx >= k) idx = k - 1;
+        if (idx < 0) idx = 0;
+        counts[idx]++;
+      });
+
+      return { labels, midpoints, counts };
+    }
+
+    function computeKDE(arr, std) {
+      if (!arr.length) return { xs: [], ys: [] };
+      const min = Math.min(...arr);
+      const max = Math.max(...arr);
+      const span = max === min ? 1 : max - min;
+      const start = Math.max(0, min - span * 0.12);
+      const end = max + span * 0.12;
+      const h = (std > 0 ? 1.06 * std * Math.pow(arr.length, -0.2) : span / 6) || 1;
+
+      const steps = 60;
+      const xs = [];
+      const ys = [];
+      const invSqrt2Pi = 1 / Math.sqrt(2 * Math.PI);
+
+      for (let i = 0; i <= steps; i++) {
+        const x = start + (i / steps) * (end - start);
+        let sum = 0;
+        for (let j = 0; j < arr.length; j++) {
+          const z = (x - arr[j]) / h;
+          sum += invSqrt2Pi * Math.exp(-0.5 * z * z);
+        }
+        xs.push(formatShort(x));
+        ys.push(sum / (arr.length * h));
+      }
+      return { xs, ys };
+    }
+
+    /* ================= ACTUALIZACIÓN SINCRONIZADA ================= */
+    function updateAllViews() {
+      if (DATA.length === 0) return;
+      const filtered = getFilteredData();
+      const varX = document.getElementById('sel-var-x').value;
+      const varY = document.getElementById('sel-var-y').value;
+
+      const scopeName = selectedParroquia === 'ALL'
+        ? `Todas las parroquias (n = ${filtered.length})`
+        : `Parroquia ${selectedParroquia} (n = ${filtered.length})`;
+
+      document.getElementById('active-scope-badge').textContent = `${scopeName} · ${VAR_META[varX].name} vs ${VAR_META[varY].name}`;
+      document.getElementById('scope-summary-lbl').textContent = `Alcance: ${scopeName} | X: ${VAR_META[varX].short} | Y: ${VAR_META[varY].short}`;
+      document.getElementById('badge-h1').textContent = `${filtered.length} lotes`;
+
+      renderHoja1(filtered);
+      setupHoja2Parameters(filtered);
+      if (activeTab === 'h2') renderHoja2(true);
+      renderHoja3(filtered);
+    }
+
+    /* ================= RENDER DASHBOARD 1 ================= */
+    function renderHoja1(filteredArg) {
+      const filtered = filteredArg || getFilteredData();
+      const varX = document.getElementById('sel-var-x').value;
+      const varY = document.getElementById('sel-var-y').value;
+      const metaX = VAR_META[varX];
+      const metaY = VAR_META[varY];
+
+      document.getElementById('def-x-title').innerHTML = `${metaX.name} (<i>X</i>) — Unidad: ${metaX.unit}`;
+      document.getElementById('def-x-desc').textContent = varX === 'm'
+        ? 'Tamaño físico del terreno en metros cuadrados. Sirve para ver cómo sube el precio según el área.'
+        : varX === 'vm2'
+          ? 'Costo por cada metro cuadrado ($/m²). Sirve para saber si un terreno está caro o barato sin importar su tamaño.'
+          : 'Precio total de venta del terreno en dólares (USD).';
+
+      document.getElementById('def-y-title').innerHTML = `${metaY.name} (<i>Y</i>) — Unidad: ${metaY.unit}`;
+      document.getElementById('def-y-desc').innerHTML = `Variable resultado que observamos cómo reacciona cuando cambia ${metaX.name}.`;
+
+      document.getElementById('h1-n').textContent = filtered.length;
+      document.getElementById('h1-n-sub').textContent = `${((filtered.length / DATA.length) * 100).toFixed(1)}% del total cargado (${DATA.length})`;
+
+      const optimos = filtered.filter(d => d.t === 'Plano' && d.a === 'Si' && d.s === 'Si');
+      document.getElementById('h1-opt-count').textContent = `${optimos.length} lotes`;
+      document.getElementById('h1-opt-sub').textContent = filtered.length
+        ? `${((optimos.length / filtered.length) * 100).toFixed(1)}% con Plano + Alc. + Serv.`
+        : 'Sin registros';
+
+      if (filtered.length > 0) {
+        const minVm2Lot = [...filtered].sort((a, b) => a.vm2 - b.vm2)[0];
+        const minValLot = [...filtered].sort((a, b) => a.v - b.v)[0];
+        document.getElementById('h1-min-vm2').textContent = `$${minVm2Lot.vm2.toFixed(2)}/m²`;
+        document.getElementById('h1-min-vm2-sub').textContent = `${minVm2Lot.p} (${minVm2Lot.m.toLocaleString()} m² · Serv: ${minVm2Lot.s === 'Si' ? 'Sí' : 'No'})`;
+
+        document.getElementById('h1-min-val').textContent = `$${Math.round(minValLot.v).toLocaleString('en-US')}`;
+        document.getElementById('h1-min-val-sub').textContent = `${minValLot.p} (${minValLot.m.toLocaleString()} m² · $${minValLot.vm2.toFixed(1)}/m²)`;
+
+        const conServ = filtered.filter(d => d.s === 'Si');
+        const sinServ = filtered.filter(d => d.s === 'No');
+        const avgCon = conServ.length ? conServ.reduce((a, b) => a + b.vm2, 0) / conServ.length : 0;
+        const avgSin = sinServ.length ? sinServ.reduce((a, b) => a + b.vm2, 0) / sinServ.length : 0;
+        if (avgCon > 0 && avgSin > 0) {
+          const diffPct = ((avgCon - avgSin) / avgSin) * 100;
+          document.getElementById('h1-brecha-serv').textContent = `${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(1)}%`;
+          document.getElementById('h1-brecha-sub').textContent = `$${avgCon.toFixed(1)} vs $${avgSin.toFixed(1)}/m²`;
+        } else {
+          document.getElementById('h1-brecha-serv').textContent = 'N/A';
+          document.getElementById('h1-brecha-sub').textContent = 'Requiere lotes con y sin servicios';
+        }
+      } else {
+        document.getElementById('h1-min-vm2').textContent = '—';
+        document.getElementById('h1-min-val').textContent = '—';
+        document.getElementById('h1-brecha-serv').textContent = '—';
+      }
+
+      const xArr = filtered.map(d => d[varX]);
+      const yArr = filtered.map(d => d[varY]);
+      const statsX = calcStats(xArr, varX);
+      const statsY = calcStats(yArr, varY);
+
+      document.getElementById('th-stat-x').textContent = `Variable X: ${metaX.short}`;
+      document.getElementById('th-stat-y').textContent = `Variable Y: ${metaY.short}`;
+
+      document.getElementById('tbody-stats-xy').innerHTML = `
+        <tr>
+          <td><strong>Promedio (Media)</strong></td>
+          <td><strong>${formatVar(statsX.mean, varX, 2)}</strong></td>
+          <td><strong>${formatVar(statsY.mean, varY, 2)}</strong></td>
+        </tr>
+        <tr>
+          <td><strong>Valor Central Real (Mediana)</strong></td>
+          <td>${formatVar(statsX.median, varX, 2)}</td>
+          <td>${formatVar(statsY.median, varY, 2)}</td>
+        </tr>
+        <tr>
+          <td><strong>Valor Más Frecuente (Moda)</strong></td>
+          <td>${statsX.modeStr}</td>
+          <td>${statsY.modeStr}</td>
+        </tr>
+        <tr>
+          <td><strong>Mínimo y Máximo</strong></td>
+          <td>${formatVar(statsX.min, varX)} a ${formatVar(statsX.max, varX)}</td>
+          <td>${formatVar(statsY.min, varY)} a ${formatVar(statsY.max, varY)}</td>
+        </tr>
+        <tr>
+          <td><strong>Rango del 50% Central (RIC)</strong></td>
+          <td>${formatVar(statsX.iqr, varX, 2)} <br><small style="color:var(--muted);">(${formatShort(statsX.q1)} a ${formatShort(statsX.q3)})</small></td>
+          <td>${formatVar(statsY.iqr, varY, 2)} <br><small style="color:var(--muted);">(${formatShort(statsY.q1)} a ${formatShort(statsY.q3)})</small></td>
+        </tr>
+        <tr>
+          <td><strong>Desviación Estándar (s)</strong></td>
+          <td><strong>${formatVar(statsX.std, varX, 2)}</strong></td>
+          <td><strong>${formatVar(statsY.std, varY, 2)}</strong></td>
+        </tr>
+        <tr>
+          <td><strong>Variación Porcentual (CV%)</strong></td>
+          <td><strong>${statsX.cv.toFixed(1)}%</strong></td>
+          <td><strong>${statsY.cv.toFixed(1)}%</strong></td>
+        </tr>
+      `;
+
+      const scopeLabel = selectedParroquia === 'ALL' ? 'todas las parroquias analizadas' : `la parroquia ${selectedParroquia}`;
+      document.getElementById('interp-dispersion-xy').innerHTML = `
+        <strong>Lectura Rápida (${scopeLabel}):</strong>
+        En <b>${metaX.name}</b> el valor típico (mediana) es <b>${formatVar(statsX.median, varX, 2)}</b>, mientras que en <b>${metaY.name}</b> el valor típico es <b>${formatVar(statsY.median, varY, 2)}</b>.
+        ${Math.abs(statsY.mean - statsY.median) > statsY.median * 0.15
+          ? `Como hay terrenos muy grandes o costosos que suben el promedio a ${formatVar(statsY.mean, varY, 2)}, te recomendamos guiarte por la <b>Mediana (${formatVar(statsY.median, varY, 2)})</b> como referencia real.`
+          : `Los precios son bastante estables alrededor del promedio.`}
+      `;
+
+      const ctxCV = document.getElementById('chartCVCompare').getContext('2d');
+      if (chartCVCompare) chartCVCompare.destroy();
+      chartCVCompare = new Chart(ctxCV, {
+        type: 'bar',
+        data: {
+          labels: [`X: ${metaX.short}`, `Y: ${metaY.short}`],
+          datasets: [{
+            label: 'Variación (%)',
+            data: [+statsX.cv.toFixed(2), +statsY.cv.toFixed(2)],
+            backgroundColor: ['#0D9488', '#7C3AED'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Variación (%)', font: { size: 11, weight: 'bold' } } }
+          }
+        }
+      });
+
+      const distChoice = document.getElementById('sel-var-dist').value;
+      const activeArr = distChoice === 'x' ? xArr : yArr;
+      const activeStats = distChoice === 'x' ? statsX : statsY;
+      const activeKey = distChoice === 'x' ? varX : varY;
+      const activeLabel = distChoice === 'x' ? metaX.short : metaY.short;
+
+      drawBoxplot(activeStats, activeKey);
+      renderDistributionCharts(activeArr, activeStats, activeLabel);
+      renderH1AdvancedLab(activeArr, activeKey, activeLabel);
+      renderGroupComparisonChart(filtered, varY);
+
+      updateMapMarkers();
+      renderTerrenosTable(filtered);
+    }
+
+    /* ================= RENDER LABORATORIO INTERACTIVO DASHBOARD 1 ================= */
+    function renderH1AdvancedLab(rawArr, varKey, varLabel) {
+      if (!rawArr || !rawArr.length) return;
+
+      const baseStats = calcStats(rawArr, varKey);
+      const excludeOut = document.getElementById('chk-h1-no-outliers')?.checked;
+
+      let workArr = [...rawArr];
+      if (excludeOut && baseStats.iqr > 0) {
+        const lowF = baseStats.q1 - 1.5 * baseStats.iqr;
+        const highF = baseStats.q3 + 1.5 * baseStats.iqr;
+        const clean = rawArr.filter(v => v >= lowF && v <= highF);
+        if (clean.length >= 3) workArr = clean;
+      }
+
+      const st = calcStats(workArr, varKey);
+      const adv = calcShapeAndPosition(workArr, st);
+
+      document.getElementById('lbl-h1-pk-val').textContent = `P${adv.pk} = ${formatVar(adv.pkVal, varKey, 2)}`;
+
+      document.getElementById('h1-skew-val').textContent = adv.g1.toFixed(2);
+      const skewTxt = adv.g1 > 0.3 ? 'Cargado hacia valores bajos con pocos muy caros' : (adv.g1 < -0.3 ? 'Cargado hacia valores altos' : 'Distribución equilibrada');
+      document.getElementById('h1-skew-sub').textContent = skewTxt;
+
+      document.getElementById('h1-kurt-val').textContent = adv.g2.toFixed(2);
+      const kurtTxt = adv.g2 > 0.3 ? 'Muy concentrados en un rango' : (adv.g2 < -0.3 ? 'Muy repartidos' : 'Concentración normal');
+      document.getElementById('h1-kurt-sub').textContent = kurtTxt;
+
+      const diffMeanMed = st.median !== 0 ? ((st.mean - st.median) / st.median) * 100 : 0;
+      document.getElementById('h1-robust-diff').textContent = `${diffMeanMed >= 0 ? '+' : ''}${diffMeanMed.toFixed(1)}%`;
+      document.getElementById('h1-robust-sub').textContent = excludeOut ? 'Sin extremos activo' : 'Diferencia Promedio vs Mediana';
+
+      const sorted = [...workArr].sort((a, b) => a - b);
+      const cumPct = sorted.map((_, i) => +(((i + 1) / sorted.length) * 100).toFixed(1));
+      const pkLine = sorted.map(() => adv.pk);
+
+      const ctxOjiva = document.getElementById('chartOjivaH1').getContext('2d');
+      if (chartOjivaH1) chartOjivaH1.destroy();
+      chartOjivaH1 = new Chart(ctxOjiva, {
+        type: 'line',
+        data: {
+          labels: sorted.map(v => formatShort(v)),
+          datasets: [
+            {
+              label: 'Porcentaje Acumulado (%)',
+              data: cumPct,
+              borderColor: '#0D9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.14)',
+              fill: true,
+              pointRadius: 2.5,
+              borderWidth: 2.2
+            },
+            {
+              label: `Límite ${adv.pk}% (${formatVar(adv.pkVal, varKey, 1)})`,
+              data: pkLine,
+              borderColor: '#7C3AED',
+              borderDash: [5, 5],
+              pointRadius: 0,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { boxWidth: 12, font: { size: 9.5 } } } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 6, font: { size: 9 } }, title: { display: true, text: varLabel, font: { size: 9.5, weight: 'bold' } } },
+            y: { min: 0, max: 100, title: { display: true, text: 'Acumulado (%)', font: { size: 9.5, weight: 'bold' } } }
+          }
+        }
+      });
+
+      document.getElementById('interp-forma-h1').innerHTML = `
+        <strong>¿Qué significa este resultado?</strong>
+        El <b>${adv.pk}%</b> de los terrenos analizados tiene un valor igual o menor a <b>${formatVar(adv.pkVal, varKey, 2)}</b>.
+        Solo el <b>${100 - adv.pk}%</b> restante supera esa cifra.
+      `;
+    }
+
+    function renderGroupComparisonChart(filtered, varY) {
+      const groupField = document.getElementById('sel-group-compare').value;
+      const metaY = VAR_META[varY];
+      const sourceData = groupField === 'p' ? DATA : filtered;
+
+      const groupsMap = {};
+      sourceData.forEach(d => {
+        const key = groupField === 's' ? (d.s === 'Si' ? 'Con Servicios Básicos' : 'Sin Servicios Básicos')
+          : groupField === 'a' ? (d.a === 'Si' ? 'Con Alcantarillado' : 'Sin Alcantarillado')
+          : groupField === 'z' ? `Zona ${d.z}`
+          : groupField === 't' ? `Topografía ${d.t}`
+          : d.p;
+        if (!groupsMap[key]) groupsMap[key] = [];
+        groupsMap[key].push(d);
+      });
+
+      const labels = Object.keys(groupsMap);
+      const avgY = labels.map(k => groupsMap[k].reduce((a, b) => a + b[varY], 0) / groupsMap[k].length);
+      const avgVm2 = labels.map(k => groupsMap[k].reduce((a, b) => a + b.vm2, 0) / groupsMap[k].length);
+
+      const ctx = document.getElementById('chartGroupCompare').getContext('2d');
+      if (chartGroupCompare) chartGroupCompare.destroy();
+
+      chartGroupCompare = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `Promedio ${metaY.short}`,
+              data: avgY.map(v => +v.toFixed(2)),
+              backgroundColor: '#0D9488',
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Promedio $/m²',
+              data: avgVm2.map(v => +v.toFixed(2)),
+              backgroundColor: '#1B365D',
+              borderRadius: 6,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (groupField === 'p' && elements.length > 0) {
+              const clickedP = labels[elements[0].index];
+              selectParroquiaGlobal(selectedParroquia === clickedP ? 'ALL' : clickedP);
+            }
+          },
+          scales: {
+            y: { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: metaY.short, font: { size: 10, weight: 'bold' } } },
+            y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: '$/m²', font: { size: 10, weight: 'bold' } } }
+          }
+        }
+      });
+
+      if (labels.length >= 2) {
+        const idxMax = avgVm2.indexOf(Math.max(...avgVm2));
+        const idxMin = avgVm2.indexOf(Math.min(...avgVm2));
+        document.getElementById('interp-compra-servicios').innerHTML = `
+          <strong>Comparación Directa (${labels[idxMax]} vs. ${labels[idxMin]}):</strong>
+          Los terrenos en <b>${labels[idxMax]}</b> cuestan en promedio <b>$${avgVm2[idxMax].toFixed(2)}/m²</b>, mientras que en <b>${labels[idxMin]}</b> cuestan <b>$${avgVm2[idxMin].toFixed(2)}/m²</b>.
+        `;
+      } else {
+        document.getElementById('interp-compra-servicios').innerHTML = `
+          <strong>Comparación Directa:</strong> Actualmente solo hay un grupo visible (<b>${labels[0] || 'Sin datos'}</b>). Quita algún filtro arriba para comparar entre grupos.
+        `;
+      }
+    }
+
+    function drawBoxplot(stats, varKey) {
+      const canvas = document.getElementById('boxplotCanvas');
+      const box = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const W = box.clientWidth;
+      const H = box.clientHeight || 215;
+      if (!W) return;
+
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+      if (!stats.n) return;
+
+      const padL = 14, padR = 14, padT = 24, padB = 40;
+      const plotW = Math.max(40, W - padL - padR);
+      const centerY = padT + (H - padT - padB) * 0.46;
+      const boxH = 38;
+
+      const domainMin = stats.min;
+      const domainMax = stats.max === stats.min ? stats.min + 1 : stats.max;
+      const toX = (v) => padL + ((v - domainMin) / (domainMax - domainMin)) * plotW;
+
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, H - padB + 8);
+      ctx.lineTo(W - padR, H - padB + 8);
+      ctx.stroke();
+
+      const xLow = toX(stats.whiskerLow), xHigh = toX(stats.whiskerHigh);
+      const xQ1 = toX(stats.q1), xMed = toX(stats.median), xQ3 = toX(stats.q3), xMean = toX(stats.mean);
+
+      ctx.strokeStyle = '#1B365D';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xLow, centerY); ctx.lineTo(xQ1, centerY);
+      ctx.moveTo(xQ3, centerY); ctx.lineTo(xHigh, centerY);
+      ctx.moveTo(xLow, centerY - 10); ctx.lineTo(xLow, centerY + 10);
+      ctx.moveTo(xHigh, centerY - 10); ctx.lineTo(xHigh, centerY + 10);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(13, 148, 136, 0.22)';
+      ctx.strokeStyle = '#0D9488';
+      ctx.lineWidth = 2;
+      ctx.fillRect(xQ1, centerY - boxH / 2, Math.max(2, xQ3 - xQ1), boxH);
+      ctx.strokeRect(xQ1, centerY - boxH / 2, Math.max(2, xQ3 - xQ1), boxH);
+
+      ctx.strokeStyle = '#1B365D';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(xMed, centerY - boxH / 2); ctx.lineTo(xMed, centerY + boxH / 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#EF4444';
+      stats.outliers.forEach(o => {
+        ctx.beginPath();
+        ctx.arc(toX(o), centerY, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = '#7C3AED';
+      ctx.beginPath();
+      ctx.moveTo(xMean, centerY - 6); ctx.lineTo(xMean + 5, centerY);
+      ctx.lineTo(xMean, centerY + 6); ctx.lineTo(xMean - 5, centerY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = '600 9.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0F766E';
+      ctx.fillText(`Q₁:${formatShort(stats.q1)} | Me:${formatShort(stats.median)} | Q₃:${formatShort(stats.q3)}`, W / 2, 14);
+
+      ctx.fillStyle = '#5B21B6';
+      ctx.fillText(`Promedio: ${formatVar(stats.mean, varKey)} | Extremos: ${stats.outliers.length}`, W / 2, H - 18);
+
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Mín: ${formatShort(stats.min)}`, padL, H - 5);
+      ctx.textAlign = 'right';
+      ctx.fillText(`Máx: ${formatShort(stats.max)}`, W - padR, H - 5);
+    }
+
+    function renderDistributionCharts(values, stats, varLabel) {
+      const kde = computeKDE(values, stats.std);
+      const ctxDens = document.getElementById('chartDensidad').getContext('2d');
+      if (chartDensidad) chartDensidad.destroy();
+      chartDensidad = new Chart(ctxDens, {
+        type: 'line',
+        data: {
+          labels: kde.xs,
+          datasets: [{
+            label: `Concentración (${varLabel})`,
+            data: kde.ys,
+            borderColor: '#7C3AED',
+            backgroundColor: 'rgba(124, 58, 237, 0.16)',
+            borderWidth: 2.2,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 5, font: { size: 9 } }, title: { display: true, text: varLabel, font: { size: 9.5, weight: 'bold' } } },
+            y: { beginAtZero: true, ticks: { display: false }, title: { display: true, text: 'Concentración', font: { size: 9.5, weight: 'bold' } } }
+          }
+        }
+      });
+
+      const hist = buildHistogramBins(values);
+      const ctxHist = document.getElementById('chartHistograma').getContext('2d');
+      if (chartHistograma) chartHistograma.destroy();
+      chartHistograma = new Chart(ctxHist, {
+        type: 'bar',
+        data: {
+          labels: hist.labels,
+          datasets: [{
+            label: `Terrenos (${varLabel})`,
+            data: hist.counts,
+            backgroundColor: 'rgba(27, 54, 93, 0.84)',
+            borderColor: '#1B365D',
+            borderWidth: 1,
+            barPercentage: 0.98,
+            categoryPercentage: 0.98
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxRotation: 35, font: { size: 8.5 } }, title: { display: true, text: `Rangos`, font: { size: 9.5, weight: 'bold' } } },
+            y: { beginAtZero: true, ticks: { precision: 0, font: { size: 9 } }, title: { display: true, text: 'Cantidad de lotes', font: { size: 9.5, weight: 'bold' } } }
+          }
+        }
+      });
+
+      const ctxPoly = document.getElementById('chartPoligono').getContext('2d');
+      if (chartPoligono) chartPoligono.destroy();
+      chartPoligono = new Chart(ctxPoly, {
+        type: 'line',
+        data: {
+          labels: ['Inicio', ...hist.midpoints, 'Fin'],
+          datasets: [{
+            label: `Perfil (${varLabel})`,
+            data: [0, ...hist.counts, 0],
+            borderColor: '#0D9488',
+            backgroundColor: 'rgba(13, 148, 136, 0.16)',
+            pointBackgroundColor: '#1B365D',
+            pointRadius: 3.5,
+            borderWidth: 2.2,
+            fill: true,
+            tension: 0.15
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { size: 8.5 } }, title: { display: true, text: `Punto medio`, font: { size: 9.5, weight: 'bold' } } },
+            y: { beginAtZero: true, ticks: { precision: 0, font: { size: 9 } }, title: { display: true, text: 'Cantidad de lotes', font: { size: 9.5, weight: 'bold' } } }
+          }
+        }
+      });
+    }
+
+    function initMap() {
+      map = L.map('map').setView([-2.96, -79.05], 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function updateMapMarkers() {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      PARROQUIAS_DETECTADAS.forEach(item => {
+        const p = item.nombre;
+        const sub = DATA.filter(d => d.p === p);
+        const avgV = sub.length ? `$${Math.round(sub.reduce((a, b) => a + b.v, 0) / sub.length).toLocaleString('en-US')}` : '$0';
+        const isSel = selectedParroquia === p;
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="parroquia-marker ${isSel ? 'selected' : ''}">${p}<small>${item.total} lotes · ${avgV}</small></div>`,
+          iconSize: [132, 38],
+          iconAnchor: [66, 19]
+        });
+
+        const marker = L.marker(item.coords, { icon }).addTo(markersLayer);
+        marker.on('click', () => {
+          selectParroquiaGlobal(isSel ? 'ALL' : p);
+          const avgM = Math.round(sub.reduce((a, b) => a + b.m, 0) / sub.length);
+          const avgVm2 = (sub.reduce((a, b) => a + b.vm2, 0) / sub.length).toFixed(2);
+          document.getElementById('parr-ficha').innerHTML = `<strong>Parroquia ${p} (${item.total} terrenos):</strong> Valor promedio de <b>${avgV}</b>, metraje promedio de <b>${avgM.toLocaleString('en-US')} m²</b> y costo unitario de <b>$${avgVm2}/m²</b>.`;
+        });
+      });
+    }
+
+    function sortTableBy(key) {
+      if (tableSort.key === key) tableSort.asc = !tableSort.asc;
+      else { tableSort.key = key; tableSort.asc = true; }
+      renderTerrenosTable(getFilteredData());
+    }
+
+    function renderTerrenosTable(filtered) {
+      const searchQ = normalizeText(document.getElementById('table-quick-search')?.value || '');
+      let list = [...filtered];
+      if (searchQ) {
+        list = list.filter(d =>
+          normalizeText(d.p).includes(searchQ) ||
+          normalizeText(d.n).includes(searchQ) ||
+          String(d.id).includes(searchQ) ||
+          normalizeText(d.z).includes(searchQ)
+        );
+      }
+
+      document.getElementById('table-title').textContent = `6. Listado Completo de Terrenos Analizados (${list.length} registros mostrados)`;
+      const sorted = list.sort((a, b) => {
+        const valA = a[tableSort.key];
+        const valB = b[tableSort.key];
+        if (typeof valA === 'string') return tableSort.asc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        return tableSort.asc ? valA - valB : valB - valA;
+      });
+
+      document.getElementById('tbody-terrenos').innerHTML = sorted.map(d => {
+        const isOpt = d.t === 'Plano' && d.a === 'Si' && d.s === 'Si';
+        return `
+          <tr class="${isOpt ? 'row-optima' : ''}">
+            <td>${d.id} ${isOpt ? '<span class="tag tag-opt" title="Perfil Óptimo">★</span>' : ''}</td>
+            <td><strong>${d.p}</strong></td>
+            <td><span class="tag ${d.z === 'Urbano' ? 'tag-urb' : 'tag-rur'}">${d.z}</span></td>
+            <td>${d.m.toLocaleString('en-US')}</td>
+            <td><strong>$${d.v.toLocaleString('en-US')}</strong></td>
+            <td>$${d.vm2.toFixed(2)}</td>
+            <td>${d.t}</td>
+            <td><span class="tag ${d.a === 'Si' ? 'tag-si' : 'tag-no'}">${d.a === 'Si' ? 'Sí' : 'No'}</span></td>
+            <td><span class="tag ${d.s === 'Si' ? 'tag-si' : 'tag-no'}">${d.s === 'Si' ? 'Sí' : 'No'}</span></td>
+            <td>${d.n || '—'}</td>
+            <td>${d.u && d.u.startsWith('http') ? `<a class="link-anuncio" href="${d.u}" target="_blank" rel="noopener">Ver ↗</a>` : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* ================= CONFIGURACIÓN Y RENDER DASHBOARD 2 ================= */
+    function setupHoja2Parameters(filtered) {
+      const varX = document.getElementById('sel-var-x').value;
+      const varY = document.getElementById('sel-var-y').value;
+      const xArr = filtered.map(d => d[varX]);
+      const yArr = filtered.map(d => d[varY]);
+      const biv = calcBivariate(xArr, yArr);
+
+      const optTheta0 = biv.intercept;
+      const optTheta1 = biv.slope;
+      const emcMinOpt = computeEMC(optTheta0, optTheta1, xArr, yArr);
+
+      const meanY = yArr.reduce((a, b) => a + b, 0) / (yArr.length || 1);
+      const spanT0 = Math.max(Math.abs(optTheta0) * 1.4, Math.abs(meanY) * 0.9, 100);
+      const spanT1 = Math.max(Math.abs(optTheta1) * 1.4, 25);
+
+      simState = {
+        xArr,
+        yArr,
+        filtered,
+        varX,
+        varY,
+        optTheta0,
+        optTheta1,
+        emcMinOpt,
+        rmseOpt: biv.rmse,
+        r: biv.r,
+        r2: biv.r2,
+        cov: biv.cov,
+        spanT0,
+        spanT1,
+        initialized3D: false
+      };
+
+      const dial0 = document.getElementById('dial-theta0');
+      const min0 = optTheta0 - spanT0;
+      const max0 = optTheta0 + spanT0;
+      dial0.min = min0;
+      dial0.max = max0;
+      dial0.step = (max0 - min0) / 2000;
+      dial0.value = optTheta0;
+      document.getElementById('num-theta0').value = Number(optTheta0.toFixed(2));
+      document.getElementById('min-bound-t0').textContent = `Mín: ${formatVar(min0, varY, 1)}`;
+      document.getElementById('opt-bound-t0').textContent = `Óptimo: ${formatVar(optTheta0, varY, 2)}`;
+      document.getElementById('max-bound-t0').textContent = `Máx: ${formatVar(max0, varY, 1)}`;
+
+      const dial1 = document.getElementById('dial-theta1');
+      const min1 = optTheta1 - spanT1;
+      const max1 = optTheta1 + spanT1;
+      dial1.min = min1;
+      dial1.max = max1;
+      dial1.step = (max1 - min1) / 2000;
+      dial1.value = optTheta1;
+      document.getElementById('num-theta1').value = Number(optTheta1.toFixed(3));
+      document.getElementById('min-bound-t1').textContent = `Mín: ${min1.toFixed(2)}`;
+      document.getElementById('opt-bound-t1').textContent = `Óptimo: ${optTheta1.toFixed(3)}`;
+      document.getElementById('max-bound-t1').textContent = `Máx: ${max1.toFixed(2)}`;
+    }
+
+    function resetDialsToOptimal() {
+      if (!simState.xArr.length) return;
+      document.getElementById('dial-theta0').value = simState.optTheta0;
+      document.getElementById('dial-theta1').value = simState.optTheta1;
+      document.getElementById('num-theta0').value = Number(simState.optTheta0.toFixed(2));
+      document.getElementById('num-theta1').value = Number(simState.optTheta1.toFixed(3));
+      renderHoja2(false);
+    }
+
+    function onSliderTheta() {
+      const t0 = parseFloat(document.getElementById('dial-theta0').value);
+      const t1 = parseFloat(document.getElementById('dial-theta1').value);
+      document.getElementById('num-theta0').value = Number(t0.toFixed(2));
+      document.getElementById('num-theta1').value = Number(t1.toFixed(3));
+
+      if (!dialRAF) {
+        dialRAF = requestAnimationFrame(() => {
+          fastUpdateDials(t0, t1);
+          dialRAF = null;
+        });
+      }
+    }
+
+    function onNumberInputTheta() {
+      const t0 = parseFloat(document.getElementById('num-theta0').value);
+      const t1 = parseFloat(document.getElementById('num-theta1').value);
+      if (!isNaN(t0)) document.getElementById('dial-theta0').value = t0;
+      if (!isNaN(t1)) document.getElementById('dial-theta1').value = t1;
+      if (!isNaN(t0) && !isNaN(t1)) {
+        if (!dialRAF) {
+          dialRAF = requestAnimationFrame(() => {
+            fastUpdateDials(t0, t1);
+            dialRAF = null;
+          });
+        }
+      }
+    }
+
+    function fastUpdateDials(safeT0, safeT1) {
+      if (!simState.xArr.length) return;
+      const { xArr, yArr, varX, varY } = simState;
+      const metaX = VAR_META[varX];
+      const metaY = VAR_META[varY];
+
+      const curEMC = computeEMC(safeT0, safeT1, xArr, yArr);
+      const curRMSE = Math.sqrt(2 * curEMC);
+      const signCur = safeT1 >= 0 ? '+' : '−';
+
+      document.getElementById('eq-sim-text').textContent = `Ŷ_sim = ${safeT0.toFixed(2)} ${signCur} ${Math.abs(safeT1).toFixed(3)}·X`;
+      document.getElementById('lbl-dial-t0').textContent = formatVar(safeT0, varY, 2);
+      document.getElementById('lbl-dial-t1').textContent = `${safeT1.toFixed(3)} ${metaY.unit}/${metaX.unit}`;
+      document.getElementById('h2-emc-cur').textContent = formatScientific(curEMC);
+      document.getElementById('h2-rmse-cur').textContent = `Margen actual: ${formatVar(curRMSE, varY, 2)}`;
+      document.getElementById('cur-t0').textContent = formatVar(safeT0, varY, 2);
+      document.getElementById('cur-t1').textContent = `${safeT1.toFixed(3)}`;
+      document.getElementById('cur-mse').textContent = formatScientific(curEMC);
+
+      const scatterDiv = document.getElementById('plot-scatter-reg');
+      if (scatterDiv && scatterDiv.data) {
+        const lastIdx = scatterDiv.data.length - 1;
+        const minX = Math.min(...xArr);
+        const maxX = Math.max(...xArr);
+        Plotly.restyle('plot-scatter-reg', {
+          y: [[safeT0 + safeT1 * minX, safeT0 + safeT1 * maxX]]
+        }, [lastIdx]);
+      }
+
+      Plotly.restyle('plot-mse-theta1', { x: [[safeT1]], y: [[curEMC]] }, [2]);
+      Plotly.restyle('plot-mse-theta0', { x: [[safeT0]], y: [[curEMC]] }, [2]);
+      if (simState.initialized3D) {
+        Plotly.restyle('plot-mse-3d', { x: [[safeT0]], y: [[safeT1]], z: [[curEMC]] }, [2]);
+      }
+    }
+
+    function renderHoja2(rebuild3DSurface) {
+      if (!simState.xArr.length) return;
+      const { xArr, yArr, filtered, varX, varY, optTheta0, optTheta1, emcMinOpt, rmseOpt, r, r2, cov, spanT0, spanT1 } = simState;
+      const metaX = VAR_META[varX];
+      const metaY = VAR_META[varY];
+      const scopeLabel = selectedParroquia === 'ALL' ? 'todas las parroquias analizadas' : `la parroquia ${selectedParroquia}`;
+
+      document.getElementById('h2-cov').textContent = formatScientific(cov);
+      document.getElementById('h2-cov-sub').textContent = cov >= 0 ? 'Suben juntas (+)' : 'Una sube y la otra baja (−)';
+
+      const absR = Math.abs(r);
+      const fuerzaR = absR >= 0.75 ? 'Fuerte' : (absR >= 0.45 ? 'Moderada' : 'Débil');
+      document.getElementById('h2-pearson').textContent = r.toFixed(4);
+      document.getElementById('h2-pearson-sub').textContent = `Relación ${r >= 0 ? 'directa' : 'inversa'} (${fuerzaR})`;
+      document.getElementById('h2-r2-prev').textContent = `${(r2 * 100).toFixed(2)}%`;
+
+      document.getElementById('interp-bivariado-h2').innerHTML = `
+        <strong>En palabras sencillas (${scopeLabel}):</strong>
+        Entre <b>${metaX.name}</b> y <b>${metaY.name}</b> existe una relación <b>${r >= 0 ? 'positiva (cuando sube una, sube la otra)' : 'negativa (cuando sube una, baja la otra)'}</b> de intensidad <b>${fuerzaR.toLowerCase()}</b>.
+        El <b>${(r2 * 100).toFixed(1)}%</b> de los cambios en ${metaY.name} se explican directamente por ${metaX.name}.
+      `;
+
+      const curT0 = parseFloat(document.getElementById('num-theta0').value);
+      const curT1 = parseFloat(document.getElementById('num-theta1').value);
+      const safeT0 = isNaN(curT0) ? optTheta0 : curT0;
+      const safeT1 = isNaN(curT1) ? optTheta1 : curT1;
+
+      const curEMC = computeEMC(safeT0, safeT1, xArr, yArr);
+      const curRMSE = Math.sqrt(2 * curEMC);
+
+      const signOpt = optTheta1 >= 0 ? '+' : '−';
+      const signCur = safeT1 >= 0 ? '+' : '−';
+      document.getElementById('eq-opt-text').textContent = `Ŷ = ${optTheta0.toFixed(2)} ${signOpt} ${Math.abs(optTheta1).toFixed(3)}·X`;
+      document.getElementById('eq-sim-text').textContent = `Ŷ_sim = ${safeT0.toFixed(2)} ${signCur} ${Math.abs(safeT1).toFixed(3)}·X`;
+
+      document.getElementById('h2-t0-opt').textContent = formatVar(optTheta0, varY, 2);
+      document.getElementById('h2-t1-opt').textContent = `${optTheta1.toFixed(3)} ${metaY.unit}/${metaX.unit}`;
+      document.getElementById('h2-t1-sub').textContent = `Cambio en ${metaY.name} por ${metaX.unit}`;
+      document.getElementById('h2-r2').textContent = `${(r2 * 100).toFixed(2)}%`;
+      document.getElementById('h2-r2-sub').textContent = `Correlación Pearson r = ${r.toFixed(4)}`;
+      document.getElementById('h2-emc-opt').textContent = formatScientific(emcMinOpt);
+      document.getElementById('h2-rmse-opt').textContent = `Margen típico: ${formatVar(rmseOpt, varY, 2)}`;
+      document.getElementById('h2-emc-cur').textContent = formatScientific(curEMC);
+      document.getElementById('h2-rmse-cur').textContent = `Margen actual: ${formatVar(curRMSE, varY, 2)}`;
+
+      document.getElementById('lbl-name-t0').textContent = `Parámetro θ₀ (Altura base en ${metaY.unit})`;
+      document.getElementById('lbl-name-t1').textContent = `Parámetro θ₁ (Inclinación en ${metaY.unit}/${metaX.unit})`;
+      document.getElementById('lbl-dial-t0').textContent = formatVar(safeT0, varY, 2);
+      document.getElementById('lbl-dial-t1').textContent = `${safeT1.toFixed(3)} ${metaY.unit}/${metaX.unit}`;
+
+      document.getElementById('low-t0').textContent = formatVar(optTheta0, varY, 2);
+      document.getElementById('low-t1').textContent = `${optTheta1.toFixed(3)}`;
+      document.getElementById('low-mse').textContent = formatScientific(emcMinOpt);
+      document.getElementById('cur-t0').textContent = formatVar(safeT0, varY, 2);
+      document.getElementById('cur-t1').textContent = `${safeT1.toFixed(3)}`;
+      document.getElementById('cur-mse').textContent = formatScientific(curEMC);
+
+      document.getElementById('title-scatter-reg').textContent = `2. Gráfico de Puntos (${metaX.short} vs. ${metaY.short}) y Línea de Tendencia`;
+
+      const colorMode = document.getElementById('sel-scatter-color').value;
+      const groups = {};
+      filtered.forEach(d => {
+        const gName = colorMode === 'perfil'
+          ? (d.t === 'Plano' && d.a === 'Si' && d.s === 'Si' ? 'Perfil Óptimo (Plano+Alc.+Serv.)' : 'Estándar / Incompleto')
+          : colorMode === 'z' ? `Zona ${d.z}`
+          : colorMode === 's' ? (d.s === 'Si' ? 'Con Servicios Básicos' : 'Sin Servicios Básicos')
+          : `Topografía ${d.t}`;
+        if (!groups[gName]) groups[gName] = [];
+        groups[gName].push(d);
+      });
+
+      const groupColors = ['#0D9488', '#2563EB', '#D97706', '#7C3AED'];
+      const scatterTraces = Object.keys(groups).map((gName, idx) => {
+        const arr = groups[gName];
+        return {
+          x: arr.map(d => d[varX]),
+          y: arr.map(d => d[varY]),
+          mode: 'markers',
+          type: 'scatter',
+          name: `${gName} (${arr.length})`,
+          text: arr.map(d => `ID #${d.id} · ${d.p}<br>${metaX.name}: ${formatVar(d[varX], varX, 2)}<br>${metaY.name}: ${formatVar(d[varY], varY, 2)}<br>Zona: ${d.z} | Topo: ${d.t} | Serv: ${d.s === 'Si' ? 'Sí' : 'No'}`),
+          hoverinfo: 'text',
+          marker: { size: 9, color: groupColors[idx % groupColors.length], opacity: 0.86, line: { color: '#FFFFFF', width: 1 } }
+        };
+      });
+
+      const minX = Math.min(...xArr);
+      const maxX = Math.max(...xArr);
+      const lineX = [minX, maxX];
+
+      scatterTraces.push(
+        {
+          x: lineX,
+          y: [optTheta0 + optTheta1 * minX, optTheta0 + optTheta1 * maxX],
+          mode: 'lines',
+          type: 'scatter',
+          name: `Línea Óptima (R²=${(r2 * 100).toFixed(1)}%)`,
+          line: { color: '#DC2626', width: 3 }
+        },
+        {
+          x: lineX,
+          y: [safeT0 + safeT1 * minX, safeT0 + safeT1 * maxX],
+          mode: 'lines',
+          type: 'scatter',
+          name: 'Tu Línea Simulada',
+          line: { color: '#F59E0B', width: 3, dash: 'dash' }
+        }
+      );
+
+      Plotly.react('plot-scatter-reg', scatterTraces, {
+        margin: { t: 25, r: 20, b: 50, l: 75 },
+        xaxis: { title: `${metaX.short}`, gridcolor: '#E2E8F0' },
+        yaxis: { title: `${metaY.short}`, gridcolor: '#E2E8F0' },
+        legend: { orientation: 'h', y: 1.15 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: '#F8FAFC'
+      }, { responsive: true });
+
+      document.getElementById('interp-regresion').innerHTML = `
+        <strong>Regla Práctica:</strong>
+        Por cada <b>1 ${metaX.unit}</b> adicional en ${metaX.name}, el ${metaY.name} ${optTheta1 >= 0 ? 'sube' : 'baja'} en promedio <b>${formatVar(Math.abs(optTheta1), varY, 2)}</b>.
+      `;
+
+      const steps2D = 65;
+      const arrT1 = [], arrJ_T1 = [];
+      for (let i = 0; i <= steps2D; i++) {
+        const frac = (i / steps2D) * 2 - 1;
+        const t1 = optTheta1 + frac * spanT1;
+        arrT1.push(t1);
+        arrJ_T1.push(computeEMC(safeT0, t1, xArr, yArr));
+      }
+      const sliceJ_T1 = computeEMC(safeT0, safeT1, xArr, yArr);
+
+      Plotly.react('plot-mse-theta1', [
+        { x: arrT1, y: arrJ_T1, mode: 'lines', type: 'scatter', name: 'Curva de Error', line: { color: '#1B365D', width: 3 } },
+        { x: [optTheta1], y: [emcMinOpt], mode: 'markers', type: 'scatter', name: 'Menor Error', marker: { size: 12, color: '#EF4444', line: { color: '#FFF', width: 2 } } },
+        { x: [safeT1], y: [sliceJ_T1], mode: 'markers', type: 'scatter', name: 'Tu Ajuste', marker: { size: 12, color: '#F59E0B', line: { color: '#0F172A', width: 2 } } }
+      ], {
+        margin: { t: 20, r: 20, b: 48, l: 75 },
+        xaxis: { title: `Inclinación θ₁`, gridcolor: '#E2E8F0' },
+        yaxis: { title: 'Error (EMC)', gridcolor: '#E2E8F0' },
+        legend: { orientation: 'h', y: 1.15 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: '#F8FAFC'
+      }, { responsive: true });
+
+      const arrT0 = [], arrJ_T0 = [];
+      for (let i = 0; i <= steps2D; i++) {
+        const frac = (i / steps2D) * 2 - 1;
+        const t0 = optTheta0 + frac * spanT0;
+        arrT0.push(t0);
+        arrJ_T0.push(computeEMC(t0, safeT1, xArr, yArr));
+      }
+      const sliceJ_T0 = computeEMC(safeT0, safeT1, xArr, yArr);
+
+      Plotly.react('plot-mse-theta0', [
+        { x: arrT0, y: arrJ_T0, mode: 'lines', type: 'scatter', name: 'Curva de Error', line: { color: '#7C3AED', width: 3 } },
+        { x: [optTheta0], y: [emcMinOpt], mode: 'markers', type: 'scatter', name: 'Menor Error', marker: { size: 12, color: '#EF4444', line: { color: '#FFF', width: 2 } } },
+        { x: [safeT0], y: [sliceJ_T0], mode: 'markers', type: 'scatter', name: 'Tu Ajuste', marker: { size: 12, color: '#F59E0B', line: { color: '#0F172A', width: 2 } } }
+      ], {
+        margin: { t: 20, r: 20, b: 48, l: 75 },
+        xaxis: { title: `Altura base θ₀`, gridcolor: '#E2E8F0' },
+        yaxis: { title: 'Error (EMC)', gridcolor: '#E2E8F0' },
+        legend: { orientation: 'h', y: 1.15 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: '#F8FAFC'
+      }, { responsive: true });
+
+      if (rebuild3DSurface || !simState.initialized3D) {
+        const steps3D = 28;
+        const gridT0 = [], gridT1 = [];
+        for (let i = 0; i <= steps3D; i++) {
+          const frac = (i / steps3D) * 2 - 1;
+          gridT0.push(optTheta0 + frac * spanT0);
+          gridT1.push(optTheta1 + frac * spanT1);
+        }
+        const gridZ = gridT1.map(t1 => gridT0.map(t0 => computeEMC(t0, t1, xArr, yArr)));
+
+        Plotly.newPlot('plot-mse-3d', [
+          {
+            type: 'surface',
+            x: gridT0, y: gridT1, z: gridZ,
+            colorscale: 'Viridis',
+            opacity: 0.85,
+            colorbar: { title: 'Error', thickness: 15 }
+          },
+          {
+            type: 'scatter3d',
+            mode: 'markers+text',
+            x: [optTheta0], y: [optTheta1], z: [emcMinOpt],
+            text: ['Menor Error'],
+            textposition: 'bottom center',
+            marker: { size: 9, color: '#EF4444', line: { color: '#FFF', width: 2 } },
+            name: 'Menor Error'
+          },
+          {
+            type: 'scatter3d',
+            mode: 'markers+text',
+            x: [safeT0], y: [safeT1], z: [curEMC],
+            text: ['Tu Ajuste'],
+            textposition: 'top center',
+            marker: { size: 10, color: '#F59E0B', symbol: 'diamond', line: { color: '#0F172A', width: 2 } },
+            name: 'Tu Ajuste'
+          }
+        ], {
+          margin: { t: 20, r: 10, b: 10, l: 10 },
+          scene: {
+            xaxis: { title: `θ₀ (${metaY.unit})` },
+            yaxis: { title: `θ₁ (${metaY.unit}/${metaX.unit})` },
+            zaxis: { title: 'Error (EMC)' },
+            camera: { eye: { x: 1.5, y: 1.5, z: 1.1 } }
+          },
+          paper_bgcolor: '#FFFFFF'
+        }, { responsive: true });
+        simState.initialized3D = true;
+      } else {
+        Plotly.restyle('plot-mse-3d', { x: [[safeT0]], y: [[safeT1]], z: [[curEMC]] }, [2]);
+      }
+
+      const pctDiff = emcMinOpt > 0 ? (((curEMC - emcMinOpt) / emcMinOpt) * 100).toFixed(2) : '0.00';
+      document.getElementById('interp-emc').innerHTML = `
+        <strong>Estado del Simulador:</strong>
+        ${Number(pctDiff) <= 0.05
+          ? 'Estás ubicado exactamente en el <b>punto óptimo de menor error</b>.'
+          : `Al mover los controles, tu línea actual tiene un <b>+${pctDiff}% más de error</b> que la línea óptima roja.`}
+      `;
+
+      const residuals = filtered.map(d => d[varY] - (safeT0 + safeT1 * d[varX]));
+      const stdRes = calcStats(residuals, varY).std;
+
+      Plotly.react('plot-residuos', [
+        {
+          x: xArr,
+          y: residuals,
+          mode: 'markers',
+          type: 'scatter',
+          name: 'Diferencia (Real − Estimado)',
+          text: filtered.map((d, idx) => `ID #${d.id} · ${d.p}<br>${metaX.name}: ${formatVar(d[varX], varX, 2)}<br>Diferencia: ${formatVar(residuals[idx], varY, 2)}`),
+          hoverinfo: 'text',
+          marker: { size: 8.5, color: residuals.map(e => e >= 0 ? '#2563EB' : '#DC2626'), opacity: 0.85 }
+        },
+        {
+          x: [minX, maxX],
+          y: [0, 0],
+          mode: 'lines',
+          type: 'scatter',
+          name: 'Precio Justo Estimado (0)',
+          line: { color: '#0F172A', width: 2, dash: 'dash' }
+        }
+      ], {
+        margin: { t: 20, r: 20, b: 48, l: 75 },
+        xaxis: { title: `${metaX.short}`, gridcolor: '#E2E8F0' },
+        yaxis: { title: `Diferencia (${metaY.unit})`, gridcolor: '#E2E8F0' },
+        legend: { orientation: 'h', y: 1.15 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: '#F8FAFC'
+      }, { responsive: true });
+
+      Plotly.react('plot-residuos-hist', [
+        {
+          x: residuals,
+          type: 'histogram',
+          marker: { color: 'rgba(124, 58, 237, 0.78)', line: { color: '#5B21B6', width: 1 } },
+          name: 'Cantidad'
+        }
+      ], {
+        margin: { t: 20, r: 20, b: 48, l: 60 },
+        xaxis: { title: `Diferencia (${metaY.unit})`, gridcolor: '#E2E8F0' },
+        yaxis: { title: 'Cantidad de lotes', gridcolor: '#E2E8F0' },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: '#F8FAFC'
+      }, { responsive: true });
+
+      document.getElementById('interp-residuos').innerHTML = `
+        <strong>¿Cómo leer este gráfico?</strong>
+        Los puntos rojos por debajo de la línea punteada son terrenos que se venden <b>más baratos</b> de lo que calcula la fórmula (margen típico de variación: ±${formatVar(stdRes, varY, 2)}).
+      `;
+    }
+
+    /* ================= RENDER PESTAÑA 3: CONCLUSIONES CONCRETAS Y TABLA GENERAL ================= */
+    function renderHoja3(filteredArg) {
+      const filtered = filteredArg || getFilteredData();
+      if (!filtered.length) return;
+
+      const varX = document.getElementById('sel-var-x').value;
+      const varY = document.getElementById('sel-var-y').value;
+      const metaX = VAR_META[varX];
+      const metaY = VAR_META[varY];
+
+      const xArr = filtered.map(d => d[varX]);
+      const yArr = filtered.map(d => d[varY]);
+      const statsX = calcStats(xArr, varX);
+      const statsY = calcStats(yArr, varY);
+      const biv = calcBivariate(xArr, yArr);
+
+      const scopeTitle = selectedParroquia === 'ALL' ? 'Cuenca y Azuay' : `Parroquia ${selectedParroquia}`;
+      document.getElementById('title-conclusiones').textContent = `Conclusiones Claras y Mejor Terreno — ${scopeTitle} (${filtered.length} lotes)`;
+
+      // 1. SELECCIÓN DEL MEJOR TERRENO SEGÚN CRITERIO INTELIGENTE
+      const optimos = filtered.filter(d => d.t === 'Plano' && d.a === 'Si' && d.s === 'Si');
+      const poolCandidatos = optimos.length > 0 ? optimos : filtered;
+      const ranked = [...poolCandidatos].sort((a, b) => a.vm2 - b.vm2);
+      const bestLot = ranked[0];
+
+      const avgVm2Grupo = poolCandidatos.reduce((a, b) => a + b.vm2, 0) / poolCandidatos.length;
+      const ahorroPct = avgVm2Grupo > 0 ? (((avgVm2Grupo - bestLot.vm2) / avgVm2Grupo) * 100) : 0;
+      const isBestOptimo = bestLot.t === 'Plano' && bestLot.a === 'Si' && bestLot.s === 'Si';
+
+      document.getElementById('win-title').textContent = `Terreno ID #${bestLot.id} en ${bestLot.p} (${bestLot.z})`;
+      document.getElementById('win-subtitle').textContent = `Registrante / Contacto: ${bestLot.n || 'No especificado'} · Topografía: ${bestLot.t}`;
+      document.getElementById('win-price').textContent = `$${bestLot.v.toLocaleString('en-US')}`;
+      document.getElementById('win-vm2').textContent = `$${bestLot.vm2.toFixed(2)}/m²`;
+      document.getElementById('win-area').textContent = `${bestLot.m.toLocaleString('en-US')} m²`;
+
+      const reasonsHTML = [
+        `<li><b>Por precio unitario competitivo:</b> Cuesta <b>$${bestLot.vm2.toFixed(2)}/m²</b>, lo que representa un ahorro del <b>${Math.max(0, ahorroPct).toFixed(1)}%</b> frente al promedio de su categoría ($${avgVm2Grupo.toFixed(2)}/m²).</li>`,
+        isBestOptimo
+          ? `<li><b>Por estar listo para construir (Perfil Óptimo):</b> Es terreno <b>Plano</b> y ya cuenta con <b>Alcantarillado y Servicios Básicos</b>, evitando gastos extra de urbanización.</li>`
+          : `<li><b>Por sus condiciones disponibles:</b> Cuenta con topografía <b>${bestLot.t}</b>, alcantarillado (<b>${bestLot.a === 'Si' ? 'Sí' : 'No'}</b>) y servicios básicos (<b>${bestLot.s === 'Si' ? 'Sí' : 'No'}</b>), siendo la mejor relación costo/beneficio en este filtro.</li>`,
+        `<li><b>Por su equilibrio entre ${metaX.name} y ${metaY.name}:</b> Ofrece <b>${bestLot.m.toLocaleString('en-US')} m²</b> por un valor total de <b>$${bestLot.v.toLocaleString('en-US')}</b>, ubicándose por debajo de la línea de sobreprecio del sector.</li>`
+      ];
+      document.getElementById('win-reasons-list').innerHTML = reasonsHTML.join('');
+
+      // 2. ANÁLISIS Y CONCLUSIÓN ENTRE LAS 2 VARIABLES ELEGIDAS (X vs Y)
+      const absR = Math.abs(biv.r);
+      const fuerzaTxt = absR >= 0.75 ? 'Fuerte' : (absR >= 0.45 ? 'Moderada' : 'Débil');
+      const dirTxt = biv.r >= 0 ? 'sube' : 'baja';
+
+      document.getElementById('bivar-plain-title').textContent = `📊 Análisis y Conclusión entre las 2 Variables: ${metaX.name} vs. ${metaY.name}`;
+      document.getElementById('bivar-plain-desc').innerHTML = `
+        Al cruzar <b>${metaX.name} (Variable X)</b> con <b>${metaY.name} (Variable Y)</b> en <b>${scopeTitle}</b>, comprobamos que cuando aumenta ${metaX.name.toLowerCase()}, el ${metaY.name.toLowerCase()} <b>${dirTxt}</b> de forma <b>${fuerzaTxt.toLowerCase()}</b>.
+        En conclusión: ${biv.r >= 0
+          ? `a mayor tamaño o valor en ${metaX.name.toLowerCase()}, mayor será el monto final en ${metaY.name.toLowerCase()}, explicando el <b>${(biv.r2 * 100).toFixed(1)}%</b> del comportamiento del mercado.`
+          : `los terrenos más extensos (rurales) reducen drásticamente su precio por metro cuadrado por economía de escala.`}
+      `;
+
+      document.getElementById('bp-effect').textContent = `${biv.slope >= 0 ? '+' : '−'}${formatVar(Math.abs(biv.slope), varY, 2)}`;
+      document.getElementById('bp-effect-desc').textContent = `Por cada 1 ${metaX.unit} extra en ${metaX.name}, ${metaY.name} ${dirTxt} esta cantidad.`;
+
+      document.getElementById('bp-strength').textContent = `${fuerzaTxt} (r = ${biv.r.toFixed(2)})`;
+      document.getElementById('bp-strength-desc').textContent = absR >= 0.65 ? 'Ambas variables están muy conectadas.' : 'Influyen también la zona y los servicios.';
+
+      document.getElementById('bp-r2').textContent = `${(biv.r2 * 100).toFixed(1)}%`;
+      document.getElementById('bp-r2-desc').textContent = `Porcentaje de variación explicado por ${metaX.name}.`;
+
+      // 3. TABLA GENERAL CONSOLIDADA (BLOQUE A: CATEGORÍAS + BLOQUE B: TOP 3 ÚNICOS SIN DUPLICADOS)
+      const buildCategoryRow = (label, arr, desc) => {
+        if (!arr.length) return `<tr><td><strong>${label}</strong></td><td>0 lotes</td><td>—</td><td>—</td><td><span class="tag tag-rur">${desc}</span></td></tr>`;
+        const st = calcStats(arr.map(d => d.v), 'v');
+        const avgM2 = arr.reduce((a, b) => a + b.vm2, 0) / arr.length;
+        return `
+          <tr>
+            <td><strong>${label}</strong></td>
+            <td>${arr.length} lotes</td>
+            <td>$${Math.round(st.median).toLocaleString('en-US')} <small style="color:var(--muted);">(Mediana)</small></td>
+            <td><strong>$${avgM2.toFixed(2)}/m²</strong></td>
+            <td><span class="tag ${label.includes('Óptimo') ? 'tag-opt' : 'tag-urb'}">${desc}</span></td>
+          </tr>
+        `;
+      };
+
+      const seenKeys = new Set();
+      const uniqueSorted = [...filtered].sort((a, b) => {
+        const optA = (a.t === 'Plano' && a.a === 'Si' && a.s === 'Si') ? 0 : 1;
+        const optB = (b.t === 'Plano' && b.a === 'Si' && b.s === 'Si') ? 0 : 1;
+        if (optA !== optB) return optA - optB;
+        return a.vm2 - b.vm2;
+      }).filter(d => {
+        const sig = `${d.p}|${d.m}|${d.v}|${d.z}|${d.t}`;
+        if (seenKeys.has(sig)) return false;
+        seenKeys.add(sig);
+        return true;
+      });
+
+      const top3Unique = uniqueSorted.slice(0, 3);
+
+      const categoryRowsHTML = [
+        `<tr class="row-section-divider"><td colspan="5">Bloque A — Comparativa General por Categorías y Servicios del Mercado</td></tr>`,
+        buildCategoryRow('★ Perfil Óptimo (Plano + Alc. + Serv.)', optimos, 'Listo para construir sin obras extra'),
+        buildCategoryRow('Zona Urbana', filtered.filter(d => d.z === 'Urbano'), 'Mayor plusvalía y cercanía urbana'),
+        buildCategoryRow('Zona Rural', filtered.filter(d => d.z === 'Rural'), 'Mayor extensión y menor costo/m²'),
+        buildCategoryRow('Con Servicios Básicos (Sí)', filtered.filter(d => d.s === 'Si'), 'Agua y luz disponibles'),
+        buildCategoryRow('Sin Servicios Básicos (No)', filtered.filter(d => d.s === 'No'), 'Requiere gestión de acometidas'),
+        buildCategoryRow('Terreno Plano', filtered.filter(d => d.t === 'Plano'), 'Ahorro en movimiento de tierras'),
+        buildCategoryRow('Terreno Irregular', filtered.filter(d => d.t === 'Irregular'), 'Pendiente / relieve variable')
+      ].join('');
+
+      const top3RowsHTML = [
+        `<tr class="row-section-divider"><td colspan="5">Bloque B — Top 3 Mejores Opciones de Compra Individuales (Sin duplicados)</td></tr>`,
+        ...top3Unique.map((d, idx) => {
+          const isOpt = d.t === 'Plano' && d.a === 'Si' && d.s === 'Si';
+          const medal = idx === 0 ? '🥇 #1 Ganador' : (idx === 1 ? '🥈 #2 Opción' : '🥉 #3 Opción');
+          return `
+            <tr class="${idx === 0 ? 'row-optima' : ''}">
+              <td><span class="tag tag-rank">${medal}</span> <strong>${d.p}</strong> <small>(ID #${d.id} · ${d.z})</small></td>
+              <td>${d.m.toLocaleString('en-US')} m²</td>
+              <td><strong>$${d.v.toLocaleString('en-US')}</strong></td>
+              <td><strong>$${d.vm2.toFixed(2)}/m²</strong></td>
+              <td>${isOpt ? '<span class="tag tag-opt">★ Perfil Óptimo Completo</span>' : `<span class="tag tag-rur">${d.t} · Serv: ${d.s === 'Si' ? 'Sí' : 'No'}</span>`}</td>
+            </tr>
+          `;
+        })
+      ].join('');
+
+      document.getElementById('tbody-general-comparative').innerHTML = categoryRowsHTML + top3RowsHTML;
+
+      // 4. ANÁLISIS GENERAL DEL DASHBOARD 1 Y DASHBOARD 2 (DEBAJO DE LA TABLA)
+      const conServ = filtered.filter(d => d.s === 'Si');
+      const sinServ = filtered.filter(d => d.s === 'No');
+      const avgVm2Con = conServ.length ? conServ.reduce((a, b) => a + b.vm2, 0) / conServ.length : 0;
+      const avgVm2Sin = sinServ.length ? sinServ.reduce((a, b) => a + b.vm2, 0) / sinServ.length : 0;
+
+      document.getElementById('d1-general-summary').innerHTML = `
+        En la <b>Pestaña 1 (Exploración Espacial y Descriptiva)</b> se analizaron <b>${filtered.length} terrenos</b> en <b>${scopeTitle}</b>, donde solo <b>${optimos.length} lotes (${((optimos.length / filtered.length) * 100).toFixed(1)}%)</b> cumplen el Perfil Óptimo completo. Mientras el promedio en <b>${metaY.name}</b> alcanza <b>${formatVar(statsY.mean, varY, 2)}</b>, el valor típico real (Mediana) es de <b>${formatVar(statsY.median, varY, 2)}</b>.
+      `;
+      document.getElementById('d1-general-detail').innerHTML = `
+        La alta dispersión (<b>CV = ${statsY.cv.toFixed(1)}%</b>) confirma que coexisten lotes urbanos pequeños y fincas rurales extensas; además, contar con servicios básicos eleva el valor unitario a <b>$${avgVm2Con.toFixed(2)}/m²</b> frente a <b>$${avgVm2Sin.toFixed(2)}/m²</b> en lotes sin servicios.
+      `;
+
+      const subvaloradosCount = filtered.filter(d => (d[varY] - (biv.intercept + biv.slope * d[varX])) < 0).length;
+      document.getElementById('d2-general-summary').innerHTML = `
+        En la <b>Pestaña 2 (Modelado Bivariado y Regresión)</b>, el cruce entre <b>${metaX.name}</b> y <b>${metaY.name}</b> arroja una correlación <b>${fuerzaTxt.toLowerCase()} (r = ${biv.r.toFixed(2)})</b> y un ajuste de <b>R² = ${(biv.r2 * 100).toFixed(1)}%</b>, demostrando que por cada <b>1 ${metaX.unit}</b> adicional el resultado ${dirTxt} en <b>${formatVar(Math.abs(biv.slope), varY, 2)}</b>.
+      `;
+      document.getElementById('d2-general-detail').innerHTML = `
+        Al analizar los residuos respecto a la recta óptima de mínimo error, se identificaron <b>${subvaloradosCount} terrenos por debajo de la línea de tendencia</b> (oportunidades de compra subvaloradas frente al promedio esperado de su tamaño).
+      `;
+
+      // 5. CONCLUSIÓN GENERAL CONCRETA (MISMA RESPUESTA + ARGUMENTACIÓN AMPLIADA DEBAJO)
+      document.getElementById('conc-final').innerHTML = `
+        En <b>${scopeTitle}</b>, el valor típico de referencia en <b>${metaY.name}</b> es de <b>${formatVar(statsY.median, varY, 2)}</b>.
+        Si buscas construir de inmediato sin gastos ocultos, la mejor compra es el <b>Terreno ID #${bestLot.id} en ${bestLot.p}</b> ($${bestLot.v.toLocaleString('en-US')} a $${bestLot.vm2.toFixed(2)}/m²), ya que combina el mejor costo por metro cuadrado con infraestructura completa.
+      `;
+
+      document.getElementById('conc-final-extended').innerHTML = `
+        <b>Argumentación estratégica para tu inversión:</b> Primero, los datos demuestran que guiarse por el precio promedio puede llevar a sobrepagar debido a propiedades atípicas de gran extensión; usar la <b>Mediana</b> y la recta de regresión permite identificar exactamente qué lotes están por debajo de su valor justo de mercado. Segundo, aunque los terrenos rurales o sin servicios muestran un $/m² aparentemente menor, suelen exigir inversiones fuertes en acometidas de agua, alcantarillado y movimiento de tierras; por ello, priorizar lotes con <b>Perfil Óptimo (Plano + Alcantarillado + Servicios)</b> protege tu presupuesto final y garantiza liquidez y plusvalía inmediata.
+      `;
+    }
+
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('vista-analisis').classList.contains('hidden') && DATA.length > 0) {
+        if (activeTab === 'h1') renderHoja1();
+        else if (activeTab === 'h2') renderHoja2(false);
+      }
+    });
+  </script>
+</body>
+</html>
